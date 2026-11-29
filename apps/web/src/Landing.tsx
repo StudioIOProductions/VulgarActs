@@ -17,6 +17,7 @@ export function Landing() {
             <a class="btn yellow" href="#duo" onClick={(e) => { e.preventDefault(); location.hash = "duo"; }}>Just the two of us</a>
             <a class="btn" href="#cards" onClick={(e) => { e.preventDefault(); location.hash = "cards"; }}>Just read the cards</a>
             </div>
+            <p class="hero-links"><a href="#store">Deck store</a> · <a href="#account">Account</a></p>
           </div>
           <p class="fine">Rated 17+ · 4 to 16 players · 35 to 50 minutes</p>
         </div>
@@ -47,8 +48,8 @@ export function Landing() {
           <div class="deck-text">
             <p class="eyebrow yellow">The decks</p>
             <h2 class="h2 paper">Free to play. Paid to get filthier.</h2>
-            <p class="lead paper">The <b>Starter</b> deck comes with the game: 286 cards of sex, shit and grandma. <b>After Dark</b> is the 67 cards we couldn’t put in the Starter: lights off, phones out, 18+ only. <b>Office Party</b> is 68 cards for the people you spend forty hours a week pretending to like. <b>Pop Culture Trash</b> is 74 cards of dead memes and brand mascots behaving badly. More decks are coming.</p>
-            <a class="btn yellow" href="#play" onClick={play}>Play the Starter deck</a>
+            <p class="lead paper">The <b>Starter</b> deck comes with the game: 120 free cards of sex, shit and grandma, 286 if you unlock the lot. <b>After Dark</b> is the 67 cards we couldn’t put in the Starter: lights off, phones out, 18+ only. <b>Office Party</b> is 68 cards for the people you spend forty hours a week pretending to like. <b>Pop Culture Trash</b> is 74 cards of dead memes and brand mascots behaving badly. More decks are coming.</p>
+            <div class="row"><a class="btn primary" href="#store" onClick={(e) => { e.preventDefault(); location.hash = "store"; }}>Open the deck store</a><a class="btn yellow" href="#play" onClick={play}>Play the Starter deck</a></div>
           </div>
           <img class="deck-box" src="/img/box-dark.png" alt="The After Dark deck box: the same blonde in grey and red on black" width="520" height="622" />
         </div>
