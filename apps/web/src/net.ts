@@ -109,6 +109,9 @@ export async function submitCode(email: string, code: string): Promise<{ ok: tru
     return r.ok ? { ok: true } : { ok: false, error: j.error ?? "Something went wrong." };
   } catch { return { ok: false, error: "No connection." }; }
 }
+export async function deleteAccount(): Promise<boolean> {
+  try { const r = await fetch(base() + "/api/me", { method: "DELETE", credentials: "include" }); return r.ok; } catch { return false; }
+}
 export async function signOut(): Promise<void> {
   try { await fetch(base() + "/api/auth/logout", { method: "POST", credentials: "include" }); } catch {}
 }

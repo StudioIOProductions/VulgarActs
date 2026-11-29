@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
-import { me, startSignIn, signOut, portal, submitCode, type Me } from "./net";
+import { me, startSignIn, signOut, portal, submitCode, deleteAccount, type Me } from "./net";
 
 const ERRORS: Record<string, string> = {
   used: "That link was already used. Ask for a fresh one.",
@@ -18,6 +18,8 @@ export function Account() {
   const [devLink, setDevLink] = useState("");
   const [code, setCode] = useState("");
   const [codeBusy, setCodeBusy] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
   // Someone sent here from the store goes straight back once they're in.
   const landed = (m: Me) => { setWho(m); if (m.signedIn && sessionStorage.getItem("va_after_signin") === "store") { sessionStorage.removeItem("va_after_signin"); location.hash = "store"; } };
   useEffect(() => { me().then(landed); }, []);
@@ -39,6 +41,13 @@ export function Account() {
     setCodeBusy(false);
     if (!r.ok) { setErr(r.error); return; }
     landed(await me());
+  };
+  const nuke = async () => {
+    setDelBusy(true);
+    const ok = await deleteAccount();
+    setDelBusy(false);
+    if (!ok) { setErr("Couldn't delete just now. Try again, or email us."); return; }
+    setConfirmDel(false); setWho({ signedIn: false }); setState("idle"); setEmail("");
   };
   const out = async () => { await signOut(); setWho({ signedIn: false }); setState("idle"); };
   const back = (e: Event) => { e.preventDefault(); location.hash = ""; };
@@ -62,6 +71,13 @@ export function Account() {
           <p class="small">Decks you own come with you into any room: host or join from this phone and the lobby unlocks them for everyone there.</p>
         </Panel>
         <div class="row"><button onClick={out}>Sign out</button><button class="yellow" onClick={() => { location.hash = "store"; }}>Store</button><button class="primary" onClick={() => { location.hash = "play"; }}>Play</button></div>
+        <Panel title="Delete my account" cls="danger">
+          {!confirmDel
+            ? <><p class="sub">Removes your email, sign-ins, decks and saved cards for good, and cancels an active Pass. No refunds for what's been bought.</p><button onClick={() => setConfirmDel(true)}>Delete my account…</button></>
+            : <><p class="sub"><b>Sure?</b> This can't be undone. {who.decks.length > 0 && <span>You'll lose {who.decks.length} deck{who.decks.length === 1 ? "" : "s"}{who.starterFull ? " and the full Starter" : ""}.</span>}</p>
+              {err && <p class="err">{err}</p>}
+              <div class="row"><button onClick={() => { setConfirmDel(false); setErr(""); }}>Keep it</button><button class="primary" disabled={delBusy} onClick={nuke}>{delBusy ? "Deleting…" : "Yes, delete everything"}</button></div></>}
+        </Panel>
         <p class="small"><a href="#" onClick={back}>← Front page</a></p>
       </>
     );

@@ -170,6 +170,26 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": setCookie("", 0) } });
   }
 
+  // Delete the account: sessions, entitlements, the email. Purchase rows stay (tax records) with the account id only.
+  if (url.pathname === "/api/me" && req.method === "DELETE") {
+    const acct = await currentAccount(req, env);
+    if (!acct) return json({ error: "sign_in" }, 401);
+    const row = await env.DB.prepare("SELECT stripe_customer FROM accounts WHERE id = ?").bind(acct.id).first<{ stripe_customer: string | null }>();
+    if (row?.stripe_customer && env.STRIPE_SECRET_KEY) {
+      try {
+        const subs = await fetch(`https://api.stripe.com/v1/subscriptions?customer=${row.stripe_customer}&status=active`, { headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } }).then((r) => r.json()) as { data?: { id: string }[] };
+        for (const sub of subs.data ?? []) await fetch(`https://api.stripe.com/v1/subscriptions/${sub.id}`, { method: "DELETE", headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } });
+      } catch (e) { console.error("[delete] stripe", e); }
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(acct.id),
+      env.DB.prepare("DELETE FROM entitlements WHERE account_id = ?").bind(acct.id),
+      env.DB.prepare("DELETE FROM magic_links WHERE email = ?").bind(acct.email),
+      env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(acct.id),
+    ]);
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": setCookie("", 0) } });
+  }
+
   if (url.pathname === "/api/me" && req.method === "GET") {
     const acct = await currentAccount(req, env);
     if (!acct) return json({ signedIn: false });

@@ -3,7 +3,7 @@
  *  (accounts, purchases and app-store builds will each need additions). */
 import { Wordmark, Panel } from "./ui";
 
-const UPDATED = "November 16, 2026";
+const UPDATED = "November 28, 2026";
 const COMPANY = "Studio IO";
 const CONTACT = "theimpossibleobjects@gmail.com";
 const GOVERNING_LAW = "the State of California, United States"; // change if Studio IO is based elsewhere
@@ -34,19 +34,33 @@ export function Terms() {
           <h4>5. Rooms and hosting</h4>
           <p>Rooms are temporary and open to anyone with the four-letter code. You decide who you give the code to. We may close idle rooms, cap room sizes and take the service down for maintenance at any time.</p>
 
-          <h4>6. Purchases</h4>
-          <p>The Game is currently free. If we add paid decks or passes, the price, what you get and any refund rules will be shown before you pay, and those terms will be added here. Purchases made through an app store are also subject to that store's terms.</p>
+          <h4>6. Accounts</h4>
+          <p>Playing needs no account. Buying does: an account is just an email address, signed in with a code we email you. Keep that inbox yours; anyone who can read it can sign in as you. You can delete your account at any time from the Account page, which removes your email, your purchases and anything else we hold about you (see Privacy). Deleting an account doesn't refund purchases, and the decks go with it.</p>
 
-          <h4>7. No warranty, limited liability</h4>
-          <p>The Game is provided "as is". We don't promise it will always be available, bug-free, or that your friends will find it funny. To the fullest extent the law allows, {COMPANY} is not liable for any indirect, incidental or consequential loss arising from the Game, and our total liability to you is limited to the amount you paid us in the last twelve months (which, today, is nothing).</p>
+          <h4>7. Buying decks</h4>
+          <p>Decks, the full Starter and the Launch Collection are <b>one-time purchases</b>: pay once, they're on your account for good. They're licences to play, not transfers of the cards. Prices are shown before you pay, in US dollars, and may change for future buyers; a change never affects what you already own.</p>
+          <p><b>Bring a deck.</b> A deck you own can be put in the bowl of any room you're playing in from a signed-in phone, so everyone there plays it that night. That's a feature, not a loophole; what you can't do is share your sign-in so others can use your decks when you're not there.</p>
 
-          <h4>8. Changes</h4>
+          <h4>8. The Pass</h4>
+          <p>The Vulgar Acts Pass is a <b>yearly subscription</b>. It includes the Launch Collection to keep, forever, plus every deck we release while your Pass is active. It renews automatically each year at the price shown when you bought it (we'll email you before any price change), and you can cancel anytime from the Account page or your app store's subscription settings. Cancelling stops the renewal; your Pass keeps working until the end of the period you've paid for.</p>
+          <p>When a Pass ends, the Launch Collection stays yours. Decks released during your membership stop being playable unless you resubscribe or buy them individually. Any custom cards you've saved are yours and stay yours.</p>
+
+          <h4>9. Refunds</h4>
+          <p>Decks are delivered instantly and are playable the moment you buy them, so purchases are <b>final</b>, except: if a deck or the Pass didn't unlock, or you were charged twice, email us within 30 days and we'll fix it or refund it. Where the law where you live gives you a cooling-off right that can't be waived, that right applies. Purchases made through the Apple App Store or Google Play are refunded by that store under its rules, not by us, and those stores' terms also apply to those purchases.</p>
+
+          <h4>10. Payments</h4>
+          <p>Card payments on the web are processed by Stripe; in the apps, by Apple or Google. We never see or store your card number. Taxes are added where the law requires. If a payment fails or is reversed, we may remove what it paid for.</p>
+
+          <h4>11. No warranty, limited liability</h4>
+          <p>The Game is provided "as is". We don't promise it will always be available, bug-free, or that your friends will find it funny. To the fullest extent the law allows, {COMPANY} is not liable for any indirect, incidental or consequential loss arising from the Game, and our total liability to you is limited to the amount you paid us in the last twelve months.</p>
+
+          <h4>12. Changes</h4>
           <p>We may update these terms. The date at the top tells you when. Continuing to play after a change means you accept it. If a change is significant we'll say so on the front page.</p>
 
-          <h4>9. Law</h4>
+          <h4>13. Law</h4>
           <p>These terms are governed by the laws of {GOVERNING_LAW}, and any dispute will be handled in the courts there, unless the law where you live gives you rights that can't be waived.</p>
 
-          <h4>10. Contact</h4>
+          <h4>14. Contact</h4>
           <p>Questions, takedown requests or complaints: <a href={"mailto:" + CONTACT}>{CONTACT}</a>.</p>
         </div>
       </Panel>
@@ -76,8 +90,14 @@ export function Privacy() {
           <h4>Hosting</h4>
           <p>The Game runs on Cloudflare. Like any web host, Cloudflare sees your IP address and standard request logs for security and to serve the site; those logs are kept briefly under Cloudflare's own privacy policy. We don't use them to identify players.</p>
 
+          <h4>Accounts</h4>
+          <p>If you buy something, you create an account, and an account is one thing: your <b>email address</b>. We use it to sign you in (a code is emailed by our mail provider, Resend) and to remember what you've bought. We don't send marketing to it unless you ask us to. Sign-in codes and sessions are stored only as one-way hashes.</p>
+
           <h4>Purchases</h4>
-          <p>Nothing is sold today. If we add paid decks, payment will be handled by a payment provider or your app store; we would receive confirmation that you bought something, never your card number. This policy will be updated first.</p>
+          <p>Payments are handled by <b>Stripe</b> on the web and by Apple or Google in the apps. We receive a confirmation that you bought something and an ID for the transaction; we never see or store your card number. We keep a record of what you've bought (which deck, when, how much) because that's how the game knows what to unlock, and because tax and accounting rules require it. Stripe keeps its own records under its privacy policy.</p>
+
+          <h4>Deleting your account</h4>
+          <p>Account page → <b>Delete my account</b>. It's immediate: your email, your sign-ins, your decks and any saved custom cards are deleted, and an active Pass is cancelled. Purchase records are kept for seven years without your email attached, as tax law requires. Rooms you played in were already gone.</p>
 
           <h4>Children</h4>
           <p>The Game is for adults. We don't knowingly collect anything from anyone under 17. If you believe a child has used it, tell us and we'll delete anything we hold.</p>
