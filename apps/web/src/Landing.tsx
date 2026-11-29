@@ -1,5 +1,47 @@
 /** The front door: what the game is, how it plays, the decks, and one red button. */
+import { useState } from "preact/hooks";
+import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark } from "./ui";
+
+/** The decks, one at a time: the box on the left, the pitch on the right, the rest as thumbnails to click through. */
+const SHOWCASE: { id: string; title: string; art: string; rating: string; blurb: string; price: string; soon?: boolean }[] = [
+  ...DECK_SUMMARIES.map((d) => ({
+    id: d.id, title: d.title, art: d.art, rating: d.rating,
+    blurb: d.id === "starter" ? `Comes with the game. ${d.freeCount} cards free; unlock all ${d.count} for $4.99.` : d.description,
+    price: d.id === "starter" ? "Free" : `$${d.price.toFixed(2)}`,
+  })),
+  { id: "patent", title: "Patent Rejected", art: "/img/box-patent.png", rating: "17+", blurb: "Inventions nobody asked for. Products that should not exist. Ideas the government turned down.", price: "$2.99", soon: true },
+];
+
+function DeckShowcase({ onPlay }: { onPlay: (e: Event) => void }) {
+  const [i, setI] = useState(0);
+  const d = SHOWCASE[i];
+  const go = (h: string) => (e: Event) => { e.preventDefault(); location.hash = h; };
+  return (
+    <div class="showcase">
+      <img key={d.id} class="deck-box" src={d.art} alt={`The ${d.title} deck box`} width="520" height="622" />
+      <div class="deck-text">
+        <p class="eyebrow yellow">The decks · {i + 1} of {SHOWCASE.length}</p>
+        <h2 class="h2 paper">{d.title}</h2>
+        <p class="lead paper">{d.blurb}</p>
+        <p class="deck-meta">{d.price}{d.rating === "18+" ? " · 18+" : ""}{d.soon ? " · coming soon" : ""}</p>
+        <div class="row">
+          {d.id === "starter"
+            ? <a class="btn yellow" href="#play" onClick={onPlay}>Play it free</a>
+            : <a class="btn primary" href="#store" onClick={go("store")}>{d.soon ? "See it in the store" : "Get it in the store"}</a>}
+          <a class="btn" href="#cards" onClick={go("cards")}>Read some cards</a>
+        </div>
+        <div class="thumbs" role="tablist" aria-label="Decks">
+          {SHOWCASE.map((t, k) => (
+            <button key={t.id} type="button" role="tab" aria-selected={k === i} class={"thumb" + (k === i ? " on" : "")} onClick={() => setI(k)} title={t.title}>
+              <img src={t.art} alt="" /><span>{t.title}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Landing() {
   const play = (e: Event) => { e.preventDefault(); location.hash = "play"; };
@@ -44,15 +86,7 @@ export function Landing() {
       </section>
 
       <section class="band ink">
-        <div class="inner decks">
-          <div class="deck-text">
-            <p class="eyebrow yellow">The decks</p>
-            <h2 class="h2 paper">Free to play. Paid to get filthier.</h2>
-            <p class="lead paper">The <b>Starter</b> deck comes with the game: 120 free cards of sex, shit and grandma, 286 if you unlock the lot. <b>After Dark</b> is the 67 cards we couldn’t put in the Starter: lights off, phones out, 18+ only. <b>Office Party</b> is 68 cards for the people you spend forty hours a week pretending to like. <b>Pop Culture Trash</b> is 74 cards of dead memes and brand mascots behaving badly. More decks are coming.</p>
-            <div class="row"><a class="btn primary" href="#store" onClick={(e) => { e.preventDefault(); location.hash = "store"; }}>Open the deck store</a><a class="btn yellow" href="#play" onClick={play}>Play the Starter deck</a></div>
-          </div>
-          <img class="deck-box" src="/img/box-dark.png" alt="The After Dark deck box: the same blonde in grey and red on black" width="520" height="622" />
-        </div>
+        <div class="inner"><DeckShowcase onPlay={play} /></div>
       </section>
 
       <section class="band cyan">
