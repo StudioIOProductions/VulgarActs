@@ -90,6 +90,27 @@ See who has what: `curl -H "x-admin-key: KEY" https://vulgaracts.com/api/admin/a
 
 Prices live in `apps/server/src/store.ts` (`CATALOG`). The founders deal (first 500 accounts get After Dark) is enforced server-side; `FOUNDERS_LIMIT` is in the same file.
 
+## 10. The native apps (Capacitor)
+
+The iOS and Android apps are the web build inside a native shell (`apps/web/ios`, `apps/web/android`). The app files ship in the binary; all game traffic still goes to vulgaracts.com.
+
+**One-time setup on the Mac**
+- iOS: install Xcode from the App Store, then `sudo gem install cocoapods` (or `brew install cocoapods`).
+- Android: install Android Studio; let it install the SDK it asks for.
+
+**Open the projects** (builds the web app for native and syncs it in):
+```
+npm run ios        # opens Xcode
+npm run android    # opens Android Studio
+```
+In Xcode: pick your team under Signing & Capabilities, choose a simulator or your plugged-in iPhone, press Run. In Android Studio: wait for Gradle to finish, pick a device, press Run.
+
+**Every time the web app changes**, run `npm run ios` / `npm run android` again (or `npm run cap:sync --workspace apps/web`) before building; the shell doesn't update itself.
+
+**Icons and splash** come from `apps/web/assets/` via `npx @capacitor/assets generate`; replace `icon-only.png` (1024×1024) to change the app icon.
+
+**Store builds**: Xcode → Product → Archive → Distribute to App Store Connect. Android Studio → Build → Generate Signed Bundle (.aab) → upload in Play Console. In-app purchases (step 11) must be in before either store will accept paid decks; until then the app's store page shows "Soon" on every Unlock.
+
 ## 5. Analytics (10 min, optional)
 
 Sign up at posthog.com (free tier). Copy the **Project API key** (starts with `phc_`). In Terminal:

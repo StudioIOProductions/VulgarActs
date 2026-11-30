@@ -23,8 +23,25 @@ export interface Env { ROOMS: DurableObjectNamespace; DB: D1Database; ASSETS?: F
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 
+const NATIVE_ORIGINS = new Set(["capacitor://localhost", "https://localhost", "http://localhost"]);
+const cors = (req: Request, res: Response): Response => {
+  const o = req.headers.get("origin");
+  if (!o || !NATIVE_ORIGINS.has(o)) return res;
+  const h = new Headers(res.headers);
+  h.set("access-control-allow-origin", o); h.set("access-control-allow-credentials", "true"); h.set("vary", "origin");
+  h.set("access-control-allow-headers", "content-type"); h.set("access-control-allow-methods", "GET,POST,DELETE,OPTIONS");
+  return new Response(res.body, { status: res.status, headers: h });
+};
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    if (req.method === "OPTIONS") return cors(req, new Response(null, { status: 204 }));
+    const res = await route(req, env);
+    return cors(req, res);
+  },
+};
+
+async function route(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST", "access-control-allow-headers": "content-type" } });
     if (url.pathname === "/health") return json({ ok: true });
@@ -67,8 +84,7 @@ export default {
     }
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response("Vulgar Acts server", { status: 200 });
-  },
-};
+}
 
 /** The cards this room may deal: everything in its decks, minus the Starter's paid cards unless someone unlocked them. */
 function dealable(g: GameState) {

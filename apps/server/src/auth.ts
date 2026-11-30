@@ -28,7 +28,10 @@ function cookieValue(req: Request): string | null {
   const m = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`));
   return m ? m[1] : null;
 }
-const setCookie = (token: string, maxAgeSec: number) => `${COOKIE}=${token}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=Lax`;
+let sameSite = "Lax";
+/** Native shells that don't use the vulgaracts.com origin need a cross-site cookie; everyone else keeps Lax. */
+export const cookiePolicyFor = (req: Request) => { const o = req.headers.get("origin") ?? ""; sameSite = /^(capacitor|https?):\/\/localhost$/.test(o) ? "None" : "Lax"; };
+const setCookie = (token: string, maxAgeSec: number) => `${COOKIE}=${token}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=${sameSite}`;
 
 /** Who is making this request, or null. */
 export async function currentAccount(req: Request, env: Env): Promise<{ id: string; email: string } | null> {
@@ -114,6 +117,7 @@ async function openSession(env: Env, email: string, now: number): Promise<string
 
 export async function handleAuth(req: Request, env: Env, url: URL): Promise<Response | null> {
   if (!env.DB) return json({ error: "accounts are not set up on this server" }, 503);
+  cookiePolicyFor(req);
   const now = Date.now();
   const origin = url.origin; // the real domain in production; under `wrangler dev` the dev link is returned relative instead
 

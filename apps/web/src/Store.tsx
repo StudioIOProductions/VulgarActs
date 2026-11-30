@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
 import { me, catalog, checkout, type Me, type Catalog } from "./net";
+import { isNative } from "./native";
 
 const LAUNCH = ["starter_full", "afterdark", "office", "pop", "patent"];
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -39,7 +40,9 @@ export function Store() {
 
   const Btn = ({ sku, label }: { sku: string; label: string }) => owns(sku)
     ? <button class="owned" disabled>Owned</button>
-    : <button class="primary" disabled={busy === sku || (cat !== null && !cat.live)} onClick={() => buy(sku)}>{busy === sku ? "One sec…" : label}</button>;
+    : isNative()
+      ? <button disabled title="Coming in the next update">Soon</button>
+      : <button class="primary" disabled={busy === sku || (cat !== null && !cat.live)} onClick={() => buy(sku)}>{busy === sku ? "One sec…" : label}</button>;
   const price = (sku: string) => cat ? money(cat.prices[sku].cents) + (cat.prices[sku].recurring ? " / year" : "") : "…";
 
   return (
@@ -47,7 +50,8 @@ export function Store() {
       <div class="row between"><Wordmark small /><span class="pill">Deck store</span></div>
       {done && <Panel><h3>{owns(done) ? "It's yours." : "Thanks — finishing up…"}</h3><p class="sub">{owns(done) ? "The deck is on your account and comes with you into any room." : "Payment went through. Your decks appear here within a few seconds."}</p></Panel>}
       {note && <p class="small ink"><b>{note}</b></p>}
-      {cat && !cat.live && <p class="small ink">The store is in preview — nothing can be bought yet.</p>}
+      {cat && !cat.live && !isNative() && <p class="small ink">The store is in preview — nothing can be bought yet.</p>}
+      {isNative() && <p class="small ink">Buying inside the app is coming in the next update. Decks you already own are all here.</p>}
 
       <Panel tone="paper" cls="offer">
         <img class="offerart" src="/img/everything.jpg" alt="" />

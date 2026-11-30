@@ -13,7 +13,9 @@
     "server": "npm run dev --workspace apps/server",
     "web": "npm run dev --workspace apps/web",
     "deploy": "npm run build --workspace apps/web && npm run deploy --workspace apps/server",
-    "preview": "npm run build --workspace apps/web && npm run preview --workspace apps/server"
+    "preview": "npm run build --workspace apps/web && npm run preview --workspace apps/server",
+    "ios": "npm run cap:ios --workspace apps/web",
+    "android": "npm run cap:android --workspace apps/web"
   },
   "engines": {
     "node": ">=20"

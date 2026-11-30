@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
 import { me, startSignIn, signOut, portal, submitCode, deleteAccount, type Me } from "./net";
+import { openExternal } from "./native";
 
 const ERRORS: Record<string, string> = {
   used: "That link was already used. Ask for a fresh one.",
@@ -65,7 +66,7 @@ export function Account() {
           <p class="sub">Signed in as <b>{who.email}</b>. Anything you buy follows this email to any phone, web or app.</p>
         </Panel>
         <Panel title="Your decks">
-          {passDate && <p class="sub"><b>Vulgar Acts Pass</b> active until {passDate}. Every deck, including new ones. <a href="#" onClick={async (e) => { e.preventDefault(); const r = await portal(); if (r.ok) location.href = r.data.url; }}>Manage or cancel</a></p>}
+          {passDate && <p class="sub"><b>Vulgar Acts Pass</b> active until {passDate}. Every deck, including new ones. <a href="#" onClick={async (e) => { e.preventDefault(); const r = await portal(); if (r.ok) openExternal(r.data.url); }}>Manage or cancel</a></p>}
           <div class="list">{owned.map((d) => <div key={d.id}><span>{d.title}</span><span class="small">{d.id === "starter" ? (who.starterFull ? `${d.count} cards · full` : `${starter.freeCount} of ${d.count} cards · free`) : `${d.count} cards`}</span></div>)}</div>
           {who.decks.length === 0 && !who.starterFull && <p class="small">Just the free Starter so far. <a href="#store">Browse the store</a>.</p>}
           <p class="small">Decks you own come with you into any room: host or join from this phone and the lobby unlocks them for everyone there.</p>

@@ -4,6 +4,7 @@
  * display it, using the connection's clock offset so every screen agrees.
  */
 import { useEffect, useState } from "preact/hooks";
+import { haptic } from "./native";
 import type { PlayerView } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Panel, deckClass } from "./ui";
@@ -33,7 +34,7 @@ export function useBuzzShake(conn: Connection, selector: string) {
     if (m.t !== "buzz") return;
     const el = document.querySelector(selector);
     if (el) { el.classList.remove("shake"); void (el as HTMLElement).offsetWidth; el.classList.add("shake"); }
-    try { navigator.vibrate?.([80, 40, 80]); } catch {}
+    haptic("buzz");
   }), [conn, selector]);
 }
 
