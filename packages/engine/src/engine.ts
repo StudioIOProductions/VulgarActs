@@ -180,7 +180,11 @@ export const AVATAR_COUNT = 16;
 export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar = 0, brings?: Access, acct?: string): GameState {
   const trimmed = name.trim().slice(0, 14);
   if (!trimmed) throw new RuleError("empty_name");
-  const av = Number.isInteger(avatar) && avatar >= 0 && avatar < AVATAR_COUNT ? avatar : 0;
+  // One of each character per room. If someone beat you to it (or you come back to find it gone) you get a free one.
+  const taken = new Set(Object.values(s.players).filter((p) => p.id !== pid).map((p) => p.avatar));
+  const wish = Number.isInteger(avatar) && avatar >= 0 && avatar < AVATAR_COUNT ? avatar : 0;
+  const mine = s.players[pid]?.avatar;
+  const av = !taken.has(wish) ? wish : mine !== undefined && !taken.has(mine) ? mine : Array.from({ length: AVATAR_COUNT }, (_, i) => i).find((i) => !taken.has(i)) ?? wish;
   const next = clone(s);
   if (next.players[pid]) {
     next.players[pid].name = trimmed;

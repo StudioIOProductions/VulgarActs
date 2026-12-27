@@ -52,6 +52,15 @@ describe("joining", () => {
     const s = E.join(E.createGame("KXRT", "p1"), "p1", "  Jordan Burbank-Longname  ", ctx());
     expect(s.players.p1.name).toBe("Jordan Burbank");
   });
+  it("gives everyone a different character, and lets you keep yours when you come back", () => {
+    let s = E.createGame("KXRT", "p1");
+    for (let i = 1; i <= 16; i++) s = E.join(s, "p" + i, "P" + i, ctx(i), 3);
+    expect(new Set(Object.values(s.players).map((p) => p.avatar)).size).toBe(16);
+    const had = s.players.p2.avatar;
+    expect(E.join(s, "p2", "P2", ctx(), 3).players.p2.avatar).toBe(had);
+    s = E.removePlayer(s, "p1");
+    expect(E.join(s, "p2", "P2", ctx(), 3).players.p2.avatar).toBe(3); // freed up again
+  });
   it("stores a chosen avatar and falls back to 0 for a bad one", () => {
     let s = E.join(E.createGame("KXRT", "p1"), "p1", "Jordan", ctx(), 7);
     expect(s.players.p1.avatar).toBe(7);

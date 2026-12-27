@@ -70,6 +70,7 @@ export function TurnPhone({ view, conn }: { view: PlayerView; conn: Connection }
       <>
         <div class="alert">
           <p class="tag ink">You're up!</p>
+          <Avatar n={giver?.avatar ?? 0} size={120} />
           <h1>{giver?.name}</h1>
           <p class="sub">{guessingTeam ? `${guessingTeam} guesses` : "Everyone guesses"} · Round {view.round + 1}: {round}</p>
           <p class="sub">{view.poolSize} cards left · {view.settings.timerSec} seconds · {view.settings.skipsPerTurn} skips</p>
@@ -85,6 +86,7 @@ export function TurnPhone({ view, conn }: { view: PlayerView; conn: Connection }
       <div class="strip"><span><Avatar n={giver?.avatar ?? 0} size={22} /> {giver?.name} is up</span><span class={"timer" + (secs <= 10 && t.status === "live" ? " hot" : "")}>{t.status === "ready" ? "—" : secs}</span><span>{view.poolSize} left</span></div>
       <div class="alert shakeable">
         <p class="tag ink">{t.status === "ready" ? "Get ready" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : mine ? "Your team guesses" : "Other team is up"}</p>
+        <Avatar n={giver?.avatar ?? 0} size={t.status === "ready" ? 110 : 84} />
         <h1>{t.status === "ready" || (t.pausedBy === "away" && !giver?.connected) ? `Waiting for ${giver?.name}` : mine ? "Shout it out!" : "Watch and judge"}</h1>
         {giver && !giver.connected && <p class="sub">Their phone dropped out. {t.status === "ready" ? "Their turn is waiting for them." : "No time is lost."}</p>}
         <p class="sub">Round {view.round + 1}: {round}</p>
@@ -121,7 +123,7 @@ function GiverLive({ view, conn, secs }: { view: PlayerView; conn: Connection; s
   }
   return (
     <>
-      <div class="strip"><span>You</span><span class={"timer" + (secs <= 10 && !paused ? " hot" : "")}>{secs}</span><span>{view.poolSize} left</span></div>
+      <div class="strip"><span><Avatar n={view.players.find((p) => p.id === view.me)?.avatar ?? 0} size={22} /> You</span><span class={"timer" + (secs <= 10 && !paused ? " hot" : "")}>{secs}</span><span>{view.poolSize} left</span></div>
       <div class={"bigcard shakeable" + (card?.custom ? " custom" : "") + deckClass(card?.deck) + (paused ? " paused" : "")} data-by={card?.by ? view.players.find((p) => p.id === card.by)?.name : ""}>
         {paused ? (t.pausedBy === "away" ? "You dropped out, so we stopped the clock" : "Paused") : card?.text}
       </div>
@@ -146,7 +148,7 @@ export function TurnEndPhone({ view, conn }: { view: PlayerView; conn: Connectio
     <>
       <Panel>
         <h2>{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</h2>
-        <p>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</p>
+        <p class="whogot"><Avatar n={giver?.avatar ?? 0} size={52} /><span>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</span></p>
         <div class="list">{t.got.map((c, i) => <div key={i}><span>{c.text}{c.custom ? ` (by ${view.players.find((p) => p.id === c.by)?.name})` : ""}</span><span>✓</span></div>)}{t.got.length === 0 && <p class="sub">Nothing this time. Brutal.</p>}</div>
       </Panel>
       <Scoreboard view={view} />

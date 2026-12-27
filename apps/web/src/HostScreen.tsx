@@ -208,7 +208,7 @@ function TurnEndTV({ view, conn }: { view: PlayerView; conn: Connection }) {
       <div class="col">
         <Panel>
           <h2>{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</h2>
-          <p>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</p>
+          <p class="whogot"><Avatar n={giver?.avatar ?? 0} size={64} /><span>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</span></p>
           <div class="list">{t.got.map((c, i) => <div key={i}><span>{c.text}</span><span>✓</span></div>)}{t.got.length === 0 && <p class="sub">Nothing this time. Brutal.</p>}</div>
         </Panel>
         {view.isHost && <button class="primary" onClick={() => conn.action("continue")}>{over ? (view.round + 1 < view.settings.rounds ? "Next round" : "Final scores") : `Next giver${left > 0 ? ` (${left})` : ""}`}</button>}

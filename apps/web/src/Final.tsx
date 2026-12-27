@@ -31,11 +31,16 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
   const av = (id: string) => view.players.find((p) => p.id === id)?.avatar ?? 0;
   const winnerLine = a.tie ? "It's a tie!" : view.teams ? `${a.winner} wins!` : a.winner.includes("&") ? `${a.winner} share the win!` : `${a.winner} wins!`;
 
+  // Everyone on the winning team, or the winner(s) of a free-for-all.
+  const won = view.teams?.find((t) => t.name === a.winner);
+  const top = Math.max(0, ...Object.values(view.pts));
+  const winners = view.teams ? view.players.filter((p) => won?.members.includes(p.id)) : view.players.filter((p) => p.locked && view.pts[p.id] === top);
   const main = (
     <>
       <div class="alert win">
         <p class="tag ink">Game over</p>
         <h1 class={tv ? "huge" : ""}>{winnerLine}</h1>
+        {!a.tie && <div class="winners">{winners.map((p) => <span key={p.id}><Avatar n={p.avatar} size={winners.length > 5 ? 48 : 64} /><b>{p.name}</b></span>)}</div>}
         {a.tie && view.teams && <p class="rule">Sudden death: one card, no sound, each team's best giver. First to get it wins.</p>}
       </div>
       {a.tie && view.teams && view.isHost && (

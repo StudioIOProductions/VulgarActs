@@ -44,7 +44,7 @@ export function Duo() {
 
 function DuoSetup({ onStart }: { onStart: (g: Game) => void }) {
   const [names, setNames] = useState<[string, string]>([ls.get("va_duo_a") ?? "", ls.get("va_duo_b") ?? ""]);
-  const [avatars, setAvatars] = useState<[number, number]>([Number(ls.get("va_duo_aa") ?? 0), Number(ls.get("va_duo_ab") ?? 5)]);
+  const [avatars, setAvatars] = useState<[number, number]>(() => { const a = Number(ls.get("va_duo_aa") ?? 0), b = Number(ls.get("va_duo_ab") ?? 5); return [a, a === b ? (a + 1) % AVATAR_COUNT : b]; });
   const [rounds, setRounds] = useState<1 | 3>(3);
   const [timer, setTimer] = useState(60);
   const [decks, setDecks] = useState<string[]>(["starter"]);
@@ -85,7 +85,7 @@ function DuoSetup({ onStart }: { onStart: (g: Game) => void }) {
           </div>
         ))}
         {pick !== null && (
-          <div class="avatars">{Array.from({ length: AVATAR_COUNT }, (_, k) => <button key={k} type="button" class="avbtn" aria-pressed={avatars[pick] === k} onClick={() => { setAvatars(pick === 0 ? [k, avatars[1]] : [avatars[0], k]); setPick(null); }}><Avatar n={k} size={52} /></button>)}</div>
+          <div class="avatars">{Array.from({ length: AVATAR_COUNT }, (_, k) => <button key={k} type="button" class="avbtn" disabled={avatars[1 - pick] === k} aria-pressed={avatars[pick] === k} onClick={() => { setAvatars(pick === 0 ? [k, avatars[1]] : [avatars[0], k]); setPick(null); }}><Avatar n={k} size={52} /></button>)}</div>
         )}
       </Panel>
       <Panel title="How long?">
@@ -171,7 +171,7 @@ function DuoPlay({ game, setGame, onQuit }: { game: Game; setGame: (g: Game) => 
     const t = g.turn; const over = g.phase === "roundend"; const last = g.round + 1 >= g.rounds;
     return (
       <>
-        <Panel><h2>{over ? "Bowl empty!" : "Time!"}</h2><p>{name(t.giver)} got <b>{t.got.length}</b> through. {t.skips} skip{t.skips === 1 ? "" : "s"}.</p>
+        <Panel><h2>{over ? "Bowl empty!" : "Time!"}</h2><p class="whogot"><Avatar n={g.avatars[t.giver]} size={52} /><span>{name(t.giver)} got <b>{t.got.length}</b> through. {t.skips} skip{t.skips === 1 ? "" : "s"}.</span></p>
           <div class="list">{t.got.map((i) => <div key={i}><span>{g.bowl[i].text}</span><span>✓</span></div>)}{t.got.length === 0 && <p class="sub">Nothing. Brutal.</p>}</div>
           {g.best && <p class="sub">Best turn so far: {name(g.best.who)} with {g.best.n}</p>}
         </Panel>
@@ -184,7 +184,7 @@ function DuoPlay({ game, setGame, onQuit }: { game: Game; setGame: (g: Game) => 
   const mostSkipped = [...g.bowl].sort((a, b) => b.skips - a.skips)[0];
   return (
     <>
-      <div class="alert win"><p class="tag ink">Game over</p><h1>{lead}</h1><p class="sub">{g.turns} turns · {g.bowl.length} cards</p></div>
+      <div class="alert win"><p class="tag ink">Game over</p><h1>{lead}</h1>{g.pts[0] !== g.pts[1] && <Avatar n={g.avatars[g.pts[0] > g.pts[1] ? 0 : 1]} size={96} />}<p class="sub">{g.turns} turns · {g.bowl.length} cards</p></div>
       {score}
       <Panel title="Awards"><div class="list">
         {g.best && <div><span>Best turn</span><span>{name(g.best.who)} · {g.best.n} cards</span></div>}

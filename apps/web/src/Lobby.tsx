@@ -91,6 +91,7 @@ export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
   return (
     <>
       <div class="alert">
+        {me && <Avatar n={me.avatar} size={84} />}
         <p class="tag ink">{me ? `You're in, ${me.name}` : "Lobby"}</p>
         <h1>{view.isHost ? "You're the host" : "Waiting for the host"}</h1>
         <p class="sub">{view.players.length} in the room{!view.isHost && view.hostName ? ` · ${view.hostName} is hosting` : ""}</p>

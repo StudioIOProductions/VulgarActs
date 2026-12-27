@@ -114,14 +114,28 @@ function Room({ code }: { code: string }) {
   const [joined, setJoined] = useState(false);
   const [checked, setChecked] = useState(false);
   const [phase, setPhase] = useState<string | null>(null);
-  // A refresh mid-game lands you straight back in your seat.
+  const [taken, setTaken] = useState<Record<number, string>>({});
+  // A refresh mid-game lands you straight back in your seat. Until you join, keep an eye on which characters are gone.
   useEffect(() => {
-    roomInfo(code).then((info) => {
+    if (joined) return;
+    let off = false;
+    const look = () => roomInfo(code).then((info) => {
+      if (off) return;
       setPhase(info.phase ?? null);
-      if (info.ok && savedName() && info.players?.some((p) => p.id === seatIn(code))) setJoined(true);
+      const mine = info.ok ? info.players?.find((p) => p.id === seatIn(code)) : undefined;
+      if (mine && savedName()) { if (mine.avatar !== undefined) setAvatar(mine.avatar); setJoined(true); }
+      else if (info.ok) {
+        const t: Record<number, string> = {};
+        for (const p of info.players ?? []) if (p.avatar !== undefined) t[p.avatar] = p.name;
+        setTaken(t);
+        setAvatar((a) => (t[a] ? Array.from({ length: AVATAR_COUNT }, (_, k) => k).find((k) => !t[k]) ?? a : a));
+      }
       setChecked(true);
     });
-  }, [code]);
+    look();
+    const id = setInterval(look, 2500);
+    return () => { off = true; clearInterval(id); };
+  }, [code, joined]);
   const [bad, setBad] = useState("");
   const submit = () => { if (!name.trim()) return; const why = blockedText(name); if (why) return setBad(BLOCKED_MESSAGE[why]); saveName(name.trim()); saveAvatar(avatar); setJoined(true); };
   if (!checked) return <><Wordmark /><Panel><p>Checking room {code}…</p></Panel></>;
@@ -139,7 +153,7 @@ function Room({ code }: { code: string }) {
           <label>Pick a face</label>
           <div class="avatars">
             {Array.from({ length: AVATAR_COUNT }, (_, i) => (
-              <button key={i} type="button" class="avbtn" aria-pressed={i === avatar} onClick={() => setAvatar(i)}><Avatar n={i} size={64} selected={i === avatar} /></button>
+              <button key={i} type="button" class="avbtn" disabled={!!taken[i]} title={taken[i] ? `${taken[i]} has this one` : undefined} aria-pressed={i === avatar} onClick={() => setAvatar(i)}><Avatar n={i} size={64} selected={i === avatar} />{taken[i] && <span class="avtaken">{taken[i]}</span>}</button>
             ))}
           </div>
           <button class="primary" disabled={!name.trim()} onClick={submit}>Join</button>

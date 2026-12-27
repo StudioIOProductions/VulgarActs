@@ -68,7 +68,7 @@ export async function createRoom(host: string): Promise<string> {
   return ((await r.json()) as { code: string }).code;
 }
 
-export interface RoomInfo { ok: boolean; phase?: string; players?: { id: string; name: string }[] }
+export interface RoomInfo { ok: boolean; phase?: string; players?: { id: string; name: string; avatar?: number }[] }
 export async function roomInfo(code: string): Promise<RoomInfo> {
   try { const r = await api(`/api/rooms/${code}`); return r.ok ? ((await r.json()) as RoomInfo) : { ok: false }; } catch { return { ok: false }; }
 }
@@ -152,6 +152,9 @@ export class Connection {
       if (m.t === "view") {
         this.view = m.view; this.skew = m.now - Date.now(); this.status = "open";
         // The server may hand back a seat this person left in another browser. Keep it.
+        // Keep asking for the character we actually got, so a reconnect never swaps it mid-game.
+        const mine = m.view.players.find((p) => p.id === m.view.me);
+        if (!this.watch && mine) this.avatar = mine.avatar;
         if (!this.watch && m.view.me !== this.pid) { this.pid = m.view.me; saveSeat(this.code, this.pid); }
       }
       if (m.t === "pong") this.skew = m.now - Date.now();
