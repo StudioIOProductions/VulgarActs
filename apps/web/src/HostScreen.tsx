@@ -16,7 +16,7 @@ import { useSecondsLeft, useBuzzShake, ROUND_NAMES } from "./Turn";
 import { Offer } from "./Final";
 import { Qr } from "./Qr";
 import { keepScreenOn, siteUrl } from "./native";
-import { sfx, setSound, unlock } from "./sound";
+import { play, entrance, buzzSound, setSound, resumeSound, unlock } from "./sound";
 
 const RULES = ["Say anything you like. Not a word that's on the card.", "Say exactly one word. Then act it out.", "No sound at all. Mime it."];
 const INTRO_SECONDS = 6;
@@ -76,7 +76,7 @@ function Stage({ children, burst = "" }: { children: ComponentChildren; burst?: 
   const [f, setF] = useState(fit);
   useEffect(() => { const r = () => setF(fit()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   return (
-    <div class={"t-back " + burst + (slow ? " calm" : "")} onClick={unlock}>
+    <div class={"t-back " + burst + (slow ? " calm" : "")} onClick={() => unlock()}>
       {burst && <div class="t-rays" />}
       <div class="t-stage" style={{ transform: `translate(${f.x}px, ${f.y}px) scale(${f.k})` }}>{children}</div>
       {f.tall && <div class="t-turn">Turn this screen sideways</div>}
@@ -155,20 +155,21 @@ export function HostScreen({ code }: { code: string }) {
   const [conn] = useState(() => new Connection(code, myPid(), "", 0, true));
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
-  const [sound, setSoundState] = useState(false); // needs a press each time the page opens, whatever was saved
+  const [sound, setSoundState] = useState(false); // most browsers need a press each time the page opens
+  useEffect(() => resumeSound(() => setSoundState(true)), []);
   useEffect(() => keepScreenOn(), []);
   useEffect(() => {
     const off = conn.on((m) => {
       if (m.t === "view") { setView(m.view); setStatus("open"); }
       if (m.t === "error" && m.code === "reconnecting") setStatus("reconnecting");
-      if (m.t === "buzz") sfx.buzz();
+      if (m.t === "buzz") buzzSound();
     });
     // Left on overnight, the room is gone: start a fresh one instead of reconnecting forever.
     roomInfo(code).then((r) => { if (r.gone) location.replace("#tv"); });
     return () => { off(); conn.close(); };
   }, [conn]);
   useSoundCues(view);
-  const toggleSound = () => { const on = !sound; setSound(on); setSoundState(on); if (on) sfx.cheer(); };
+  const toggleSound = () => { const on = !sound; setSound(on, () => play("tada")); setSoundState(on); };
   if (!view) return <Stage><div class="t-center"><Wordmark /><div class="t-h2 t-white">{status === "reconnecting" ? "Reconnecting…" : "Opening the room…"}</div></div></Stage>;
 
   const top = (label: string) => (
@@ -256,7 +257,7 @@ function TurnTV({ view, conn, top }: Props) {
   const secs = useSecondsLeft(view, conn);
   useBuzzShake(conn, ".t-face"); // the giver flinches; the clock stays still
   const lastTick = useRef(-1);
-  useEffect(() => { if (t.status === "live" && secs <= 10 && secs > 0 && secs !== lastTick.current) { lastTick.current = secs; sfx.tick(); } }, [secs, t.status]);
+  useEffect(() => { if (t.status === "live" && secs <= 10 && secs > 0 && secs !== lastTick.current) { lastTick.current = secs; play(secs <= 3 ? "tock" : "tick"); } }, [secs, t.status]);
   const gone = giver && !giver.connected;
   const guess = t.team !== null && view.teams ? `${view.teams[t.team].name}, guess!` : "Everyone, guess!";
   return (
@@ -356,21 +357,30 @@ function useCountdown(from: number, key: unknown): number {
   return left;
 }
 
-/** Play the right sound when the phase or the clock changes. */
+/** Turn what just changed in the room into a sound. The clock's ticks are in TurnTV. */
 function useSoundCues(view: PlayerView | null) {
-  const prev = useRef<{ phase: string; got: number; round: number; n: number } | null>(null);
+  const prev = useRef<PlayerView | null>(null);
   useEffect(() => {
-    if (!view) return;
     const p = prev.current;
-    const t = view.turn;
-    if (p) {
-      if (view.phase === "lobby" && view.players.length > p.n) sfx.got();
-      if (view.phase === "turn" && t?.status === "ready" && p.phase !== "turn") sfx.youreUp();
-      if (view.phase === "turnend" && p.phase === "turn") sfx.buzzer();
-      if (view.phase === "round" && view.round > p.round) sfx.cheer();
-      if (view.phase === "final" && p.phase !== "final") sfx.cheer();
-      if (view.phase === "turn" && t && t.gotCount > p.got) sfx.got();
+    prev.current = view;
+    if (!view || !p) return;
+    const t = view.turn, was = p.turn;
+    if (view.phase === "lobby" && p.phase === "lobby") {
+      const fresh = view.players.find((x) => !p.players.some((y) => y.id === x.id));
+      if (fresh) entrance(fresh.avatar);
     }
-    prev.current = { phase: view.phase, got: t?.gotCount ?? 0, round: view.round, n: view.players.length };
+    if (view.phase === "pick" && p.phase !== "pick") play("gossip");
+    if (view.phase === "pick" && view.players.every((x) => x.locked) && !p.players.every((x) => x.locked)) play("rimshot");
+    if (view.phase === "round" && (p.phase !== "round" || p.round !== view.round)) play("slam");
+    if (view.phase === "turn" && t) {
+      if (t.status === "ready" && was?.status !== "ready") play("whistleUp");
+      if (was && p.phase === "turn" && t.giver === was.giver) {
+        if (t.gotCount > was.gotCount) play("ding", t.gotCount);
+        else if (t.skips > was.skips) play("whistleDown");
+        if (t.status === "paused" && was.status === "live" && t.pausedBy === "away") play("scratch");
+      }
+    }
+    if (view.phase === "turnend" && p.phase === "turn" && t) play(t.gotCount === 0 ? "womp" : t.why === "empty" ? "tada" : "timesUp");
+    if (view.phase === "final" && (p.phase !== "final" || (p.awards?.tie && !view.awards?.tie))) play(view.awards?.tie ? "dunDunDun" : "winner");
   }, [view]);
 }
