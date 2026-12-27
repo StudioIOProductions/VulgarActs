@@ -258,3 +258,14 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;line-height:1.4}ul.plain li{m
 .thumb:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
 .showcase .deck-box{animation:pop .25s ease-out}
 @keyframes pop{from{transform:rotate(-2deg) scale(.96);opacity:.5}to{transform:rotate(-2deg) scale(1);opacity:1}}
+
+.panel.saveprompt{background:var(--yellow)}.panel.saveprompt .sub{color:var(--ink)}
+.ticks{display:flex;flex-direction:column}
+.tick{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px dotted var(--ink);font-size:16px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
+.tick input{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--red)}.tick span{min-width:0;overflow-wrap:anywhere}
+select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var(--ink);background:#fff;color:var(--ink);border-radius:0}
+.housebtn{font-size:15px;padding:9px 12px}
+.houserow{border-bottom:2px dotted var(--ink);padding:6px 0}.houserow button{padding:8px 14px}
+.houseedit{border:3px dashed var(--ink);padding:12px;display:flex;flex-direction:column;gap:10px}
+.decktile.house{background:#fff;color:var(--ink);border-style:dashed;justify-content:center}
+.card.house,.bigcard.house{border-style:dashed}.bigcard.house::after{content:"Custom"}

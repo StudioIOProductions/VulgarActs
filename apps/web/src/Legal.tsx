@@ -3,7 +3,7 @@
  *  (accounts, purchases and app-store builds will each need additions). */
 import { Wordmark, Panel } from "./ui";
 
-const UPDATED = "November 28, 2026";
+const UPDATED = "December 27, 2026";
 const COMPANY = "Studio IO";
 const CONTACT = "theimpossibleobjects@gmail.com";
 const GOVERNING_LAW = "the State of California, United States"; // change if Studio IO is based elsewhere
@@ -26,7 +26,7 @@ export function Terms() {
           <p>The cards contain profanity, crude sexual humour, bodily functions and jokes about people, brands and pop culture. Nothing in the Game is a statement of fact about any real person or company, and references to real-world names are parody. If that's not for you, this isn't your game, and that's fine.</p>
 
           <h4>3. Your custom cards</h4>
-          <p>Players can write their own cards during a game. You own what you write. You give us a limited licence to show it to the other people in your room so the Game works; it's held only while the room exists and is never published, sold or used to train anything. You're responsible for what you write: don't add anything that's illegal, that targets a real private person, or that sexualises minors. We can remove content or block rooms that break this without notice.</p>
+          <p>Players can write their own cards during a game. You own what you write. You give us a limited licence to show it to the other people in your room so the Game works; it's held while the room exists and is never published, sold or used to train anything. Anyone in the game can save its custom cards to their own account and play them again with other people, so don't write anything you wouldn't want your friends to keep. You're responsible for what you write: don't add anything that's illegal, that targets a real private person, or that sexualises minors. We can remove content or block rooms that break this without notice.</p>
 
           <h4>4. Our stuff</h4>
           <p>The Game, its cards, art, box designs, names and the "Vulgar Acts" mark belong to {COMPANY}. You may play it, show it on a screen at your party and share links to it. You may not copy the card decks, sell or redistribute them, scrape them, or use the art or name on your own products. Playing is a licence to play, not a transfer of anything.</p>
@@ -39,6 +39,7 @@ export function Terms() {
 
           <h4>7. Buying decks</h4>
           <p>Decks, the full Starter and the Launch Collection are <b>one-time purchases</b>: pay once, they're on your account for good. They're licences to play, not transfers of the cards. Prices are shown before you pay, in US dollars, and may change for future buyers; a change never affects what you already own.</p>
+          <p><b>Expansions need the main deck.</b> A single expansion can only be bought by someone who owns the full main deck, or together with it. The Launch Collection and the Pass include it. The main deck also lets you save custom cards to your account.</p>
           <p><b>Bring a deck.</b> A deck you own can be put in the bowl of any room you're playing in from a signed-in phone, so everyone there plays it that night. That's a feature, not a loophole; what you can't do is share your sign-in so others can use your decks when you're not there.</p>
 
           <h4>8. The Pass</h4>
@@ -76,13 +77,16 @@ export function Privacy() {
       <Panel title="Privacy">
         <p class="sub">Last updated {UPDATED}</p>
         <div class="legal">
-          <p>Short version: we don't want your data. There are no accounts, no passwords, no email sign-up and no ads. Here's exactly what the Game touches.</p>
+          <p>Short version: we don't want your data. Playing needs no account, there are no passwords and no ads, and the only personal thing an account holds is your email and any custom cards you choose to save. Here's exactly what the Game touches.</p>
 
           <h4>What stays on your phone</h4>
-          <p>The nickname and avatar you pick, whether you've confirmed you're 18+, and your sound setting are stored in your browser's local storage so you don't have to set them again. They never leave your device unless you join a room (see next). Clearing your browser data removes them.</p>
+          <p>The nickname and avatar you pick, whether you've confirmed you're 18+, and your sound setting are stored in your browser's local storage so you don't have to set them again. They never leave your device unless you join a room (see next). Clearing your browser data removes them. After a game, your phone also keeps that game's custom cards so you can save them; they stay on your phone until you do.</p>
 
           <h4>What a room sees</h4>
-          <p>When you join a room, your nickname, avatar and any custom cards you write are sent to our server and shown to the other players in that room, because that's the game. The server keeps them only while the room is alive; a room with nobody connected is wiped automatically after six hours. We don't read them, store them long-term, or use them for anything else.</p>
+          <p>When you join a room, your nickname, avatar and any custom cards you write are sent to our server and shown to the other players in that room, because that's the game. The server keeps them only while the room is alive; a room with nobody connected is wiped automatically after six hours. We don't read them or use them for anything else, and we only keep custom cards longer if a player saves them (see next).</p>
+
+          <h4>Saved custom cards</h4>
+          <p>A signed-in player can save a game's custom cards, including ones other people wrote, to their account. We store the card text and the deck name they choose, not who wrote each card. Nobody else sees them unless that player puts the deck in play in a room. They stay until that player deletes the deck or their account. If someone saved something about you and you want it gone, email us.</p>
 
           <h4>Analytics</h4>
           <p>To find out which cards are duds, our server records a few anonymous game events: a room was created, which decks were chosen, a game started, a turn ended (how many cards were guessed, skipped or buzzed), and which <em>built-in</em> cards were skipped. These events contain no nicknames, no custom card text and no room codes, and we don't try to link them to a person. We use PostHog to store and chart them. There is no analytics script in your browser and no tracking cookies.</p>

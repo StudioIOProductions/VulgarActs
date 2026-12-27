@@ -13,15 +13,17 @@ import { Browse } from "./Browse";
 import { Terms, Privacy } from "./Legal";
 import { Account } from "./Account";
 import { Store } from "./Store";
+import { SavePage } from "./House";
 
 /** Routes: "" landing · "#play" join or host · "#KXRT" play on this phone · "#KXRT/screen" host screen (TV/laptop) */
-function route(): { kind: "landing" } | { kind: "play" } | { kind: "duo" } | { kind: "cards" } | { kind: "terms" } | { kind: "privacy" } | { kind: "account" } | { kind: "store" } | { kind: "room"; code: string; screen: boolean } {
+function route(): { kind: "landing" } | { kind: "play" } | { kind: "duo" } | { kind: "cards" } | { kind: "terms" } | { kind: "privacy" } | { kind: "account" } | { kind: "store" } | { kind: "save" } | { kind: "room"; code: string; screen: boolean } {
   const h = location.hash.replace("#", "");
   if (h.toLowerCase() === "play") return { kind: "play" };
   if (h.toLowerCase() === "duo") return { kind: "duo" };
   if (h.toLowerCase() === "cards") return { kind: "cards" };
   if (h.toLowerCase().startsWith("account")) return { kind: "account" };
   if (h.toLowerCase().startsWith("store")) return { kind: "store" };
+  if (h.toLowerCase() === "save") return { kind: "save" }; // room codes have no vowels, so this can't clash
   if (h.toLowerCase() === "terms") return { kind: "terms" };
   if (h.toLowerCase() === "privacy") return { kind: "privacy" };
   const m = h.toUpperCase().match(/^([A-Z]{4})(\/SCREEN)?$/);
@@ -41,11 +43,12 @@ export function App() {
   if (r.kind === "duo") return <div class="stage"><div class="phone"><Duo /></div></div>;
   if (r.kind === "cards") return <div class="stage"><div class="phone"><Browse /></div></div>;
   if (r.kind === "store") return <div class="stage"><div class="phone"><Store /></div></div>;
+  if (r.kind === "save") return <div class="stage"><div class="phone"><SavePage /></div></div>;
   if (r.kind === "account") return <div class="stage"><div class="phone"><Account /></div></div>;
   if (r.kind === "terms") return <div class="stage"><div class="phone wide"><Terms /></div></div>;
   if (r.kind === "privacy") return <div class="stage"><div class="phone wide"><Privacy /></div></div>;
-  if (r.screen) return <HostScreen code={r.code} />;
-  return <div class="stage"><div class="phone"><Room code={r.code} /></div></div>;
+  if (r.screen) return <HostScreen key={r.code} code={r.code} />;
+  return <div class="stage"><div class="phone"><Room key={r.code} code={r.code} /></div></div>;
 }
 
 /* ---------- home ---------- */
@@ -185,6 +188,7 @@ export function friendly(code: string): string {
     room_full: "This room is full (16 players).",
     deck_too_small: "Not enough cards in the selected decks for this many players.",
     deck_locked: "Nobody in the room owns that deck.",
+    too_many_house_decks: "That's enough custom decks for one room.",
     join_first: "Join the room first.",
     no_swaps_left: "You've used all your swaps.",
     nothing_to_swap: "There are no spare cards left to swap in.",

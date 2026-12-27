@@ -34,6 +34,8 @@ export type ActionName =
   | "moveTeam"      // host: { pid, team: 0|1 }
   | "shuffleTeams"  // host
   | "suddenDeath"   // host: { team: 0|1 }
+  | "bringHouse"    // { id, name, cards }: put a saved custom deck in play
+  | "dropHouse"     // { id }: take your own back out
   | "leave";
 
 export type ServerMsg =

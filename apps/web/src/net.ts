@@ -132,3 +132,16 @@ async function postJson<T>(path: string, body?: unknown): Promise<{ ok: true; da
 export const checkout = (sku: string) => postJson<{ url: string }>("/api/store/checkout", { sku });
 export const portal = () => postJson<{ url: string }>("/api/store/portal");
 export const claimFounders = () => postJson<{ ok: true; already?: boolean }>("/api/store/founders");
+
+/* ---------- saved custom decks ---------- */
+
+export type HouseDeck = { id: string; name: string; cards: string[] };
+/** Null when signed out or offline. */
+export async function listHouse(): Promise<HouseDeck[] | null> {
+  try { const r = await fetch(base() + "/api/house", { credentials: "include" }); return r.ok ? (await r.json()).decks : null; } catch { return null; }
+}
+export const createHouse = (name: string, cards: string[]) => postJson<{ deck: HouseDeck }>("/api/house", { name, cards });
+export const updateHouse = (id: string, name: string, cards: string[]) => postJson<{ deck: HouseDeck }>("/api/house/" + id, { name, cards });
+export async function deleteHouse(id: string): Promise<boolean> {
+  try { return (await fetch(base() + "/api/house/" + id, { method: "DELETE", credentials: "include" })).ok; } catch { return false; }
+}

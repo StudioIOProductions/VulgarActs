@@ -5,6 +5,7 @@
  *   GET  /api/rooms/:code      -> { ok, phase, players }  does it exist?
  *   WS   /ws/:code             -> the room's socket; first message must be { t: "join" }
  *   /api/auth/*, /api/me       -> accounts, see auth.ts
+ *   /api/house                 -> saved custom decks, see house.ts
  *   /api/store/*, /api/stripe/webhook -> the store, see store.ts
  *
  * The Room object owns the GameState, applies engine actions, runs the clock
@@ -16,6 +17,7 @@ import type { ClientMsg, ServerMsg, ActionName } from "./protocol";
 import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE } from "@vulgar-acts/decks";
 import { handleAuth, currentAccount, accountAccess } from "./auth";
 import { handleStore } from "./store";
+import { handleHouse } from "./house";
 import type { Access } from "@vulgar-acts/engine";
 
 export interface Env { ROOMS: DurableObjectNamespace; DB: D1Database; ASSETS?: Fetcher; POSTHOG_KEY?: string; POSTHOG_HOST?: string; RESEND_KEY?: string; MAIL_FROM?: string; ADMIN_KEY?: string; STRIPE_SECRET_KEY?: string; STRIPE_WEBHOOK_SECRET?: string }
@@ -56,6 +58,11 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (r) return r;
     }
 
+    if (url.pathname === "/api/house" || url.pathname.startsWith("/api/house/")) {
+      const r = await handleHouse(req, env, url);
+      if (r) return r;
+    }
+
     if (url.pathname === "/api/rooms" && req.method === "POST") {
       const body = (await req.json().catch(() => ({}))) as { host?: string };
       if (!body.host) return json({ error: "host required" }, 400);
@@ -90,7 +97,7 @@ async function route(req: Request, env: Env): Promise<Response> {
 function dealable(g: GameState) {
   const access = E.roomAccess(g);
   const free = new Set(STARTER_FREE);
-  return ALL_CARDS.filter((c) => c.deck !== "starter" || access.starterFull || free.has(c.id));
+  return [...E.houseCards(g), ...ALL_CARDS.filter((c) => c.deck !== "starter" || access.starterFull || free.has(c.id))];
 }
 
 /** An empty room is wiped after this long with no one connected. The privacy page quotes it. */
@@ -240,6 +247,8 @@ export class Room {
       case "moveTeam": host(); return E.movePlayerToTeam(g, a.pid, a.team);
       case "shuffleTeams": host(); return E.shuffleTeams(g, c);
       case "suddenDeath": host(); return E.declareSuddenDeath(g, a.team);
+      case "bringHouse": return E.bringHouse(g, pid, a);
+      case "dropHouse": return E.dropHouse(g, pid, String(a.id));
       case "leave": return E.removePlayer(g, pid);
       default: throw new E.RuleError("unknown_action", String(name));
     }
@@ -251,7 +260,7 @@ export class Room {
     const key = this.env.POSTHOG_KEY;
     if (!key || !this.game) return;
     const host = this.env.POSTHOG_HOST ?? "https://us.i.posthog.com";
-    const body = JSON.stringify({ api_key: key, event, distinct_id: "room:" + this.game.code, properties: { code: this.game.code, mode: this.game.settings.mode, rounds: this.game.settings.rounds, timer: this.game.settings.timerSec, decks: this.game.settings.decks, players: Object.keys(this.game.players).length, ...props } });
+    const body = JSON.stringify({ api_key: key, event, distinct_id: "room:" + this.ctx.id.toString(), properties: { mode: this.game.settings.mode, rounds: this.game.settings.rounds, timer: this.game.settings.timerSec, decks: this.game.settings.decks.map((d) => (E.isHouse(d) ? "house" : d)), players: Object.keys(this.game.players).length, ...props } });
     this.ctx.waitUntil(fetch(host + "/i/v0/e/", { method: "POST", headers: { "content-type": "application/json" }, body }).catch(() => {}));
   }
 
@@ -261,10 +270,10 @@ export class Room {
     if (before.phase === "turn" && after.phase === "turnend" && after.turn) {
       const t = after.turn;
       this.track("turn_ended", { why: t.why, got: t.got.length, skips: t.skips, buzzes: t.buzzes, round: after.round + 1,
-        skipped_cards: after.bowl.filter((c, i) => !c.custom && c.skips > 0 && !t.got.includes(i)).map((c) => c.text).slice(0, 20) });
+        skipped_cards: after.bowl.filter((c, i) => !c.custom && !E.isHouse(c.deck) && c.skips > 0 && !t.got.includes(i)).map((c) => c.text).slice(0, 20) });
     }
     if (before.phase !== "final" && after.phase === "final") {
-      this.track("game_finished", { skipped: after.bowl.filter((c) => !c.custom && c.skips > 0).map((c) => ({ text: c.text, skips: c.skips, deck: c.deck })) });
+      this.track("game_finished", { skipped: after.bowl.filter((c) => !c.custom && !E.isHouse(c.deck) && c.skips > 0).map((c) => ({ text: c.text, skips: c.skips, deck: c.deck })) });
     }
   }
 

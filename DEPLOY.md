@@ -140,3 +140,6 @@ So Claude's pushes go live without you running anything:
 - `npm run preview` runs the production build locally (one address, like the real thing).
 - `npm run deploy` publishes by hand.
 - Logs: `cd apps/server && npx wrangler tail` shows live server output while people play.
+
+## Saved custom decks (migration 0004)
+Run `npm run db:migrate` from `apps/server` before `npm run deploy`. Without it, saving custom cards fails.

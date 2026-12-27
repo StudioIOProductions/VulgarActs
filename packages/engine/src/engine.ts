@@ -7,7 +7,7 @@
  * Anything time- or chance-dependent takes a Ctx {now, random}.
  */
 import {
-  BowlCard, Ctx, DeckCard, GameState, Player, RuleError, Settings, Team, Turn, DEFAULT_SETTINGS, PickedCard, Access,
+  BowlCard, Ctx, DeckCard, GameState, Player, RuleError, Settings, Team, Turn, DEFAULT_SETTINGS, PickedCard, Access, HouseDeck,
 } from "./types";
 
 export const ROUNDS = [
@@ -106,8 +106,64 @@ export function roomAccess(s: GameState): Access {
     for (const d of p.brings?.decks ?? []) decks.add(d);
     if (p.brings?.starterFull) starterFull = true;
   }
+  for (const h of s.house ?? []) decks.add(houseKey(h.id));
   return { decks: [...decks], starterFull };
 }
+
+/* ---------- saved custom decks ---------- */
+
+export const HOUSE_MAX_CARDS = 200;
+const HOUSE_MAX_IN_ROOM = 8;
+export const houseKey = (id: string) => `house:${id}`;
+export const isHouse = (deck: string | null | undefined) => !!deck && deck.startsWith("house:");
+
+/** Tidy a name and card list from outside; null if nothing usable is left. */
+export function cleanHouse(raw: unknown): { name: string; cards: string[] } | null {
+  const r = raw as { name?: unknown; cards?: unknown } | null;
+  if (!r || typeof r.name !== "string" || !Array.isArray(r.cards)) return null;
+  const name = r.name.trim().slice(0, 24);
+  const seen = new Set<string>();
+  const cards: string[] = [];
+  for (const c of r.cards) {
+    if (typeof c !== "string") continue;
+    const t = c.trim().slice(0, CUSTOM_MAX_CHARS);
+    if (!t || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    cards.push(t);
+    if (cards.length === HOUSE_MAX_CARDS) break;
+  }
+  return name && cards.length ? { name, cards } : null;
+}
+
+/** A player puts one of their saved decks in play for this room. */
+export function bringHouse(s: GameState, pid: string, raw: { id?: unknown; name?: unknown; cards?: unknown }): GameState {
+  requirePhase(s, "lobby");
+  if (!s.players[pid]) throw new RuleError("no_such_player");
+  const d = cleanHouse(raw);
+  if (!d || typeof raw.id !== "string" || !/^[0-9a-f-]{1,40}$/.test(raw.id)) throw new RuleError("bad_house_deck");
+  const id = raw.id;
+  const others = (s.house ?? []).filter((h) => h.id !== id);
+  if (others.length >= HOUSE_MAX_IN_ROOM) throw new RuleError("too_many_house_decks");
+  const next = clone(s);
+  next.house = [...others, { id, by: pid, ...d }];
+  if (!next.settings.decks.includes(houseKey(id))) next.settings.decks.push(houseKey(id));
+  return next;
+}
+
+export function dropHouse(s: GameState, pid: string, id: string): GameState {
+  requirePhase(s, "lobby");
+  const h = (s.house ?? []).find((x) => x.id === id);
+  if (!h) return s;
+  if (h.by !== pid) throw new RuleError("not_your_deck");
+  const next = clone(s);
+  next.house = next.house!.filter((x) => x.id !== id);
+  pruneDecks(next);
+  return next;
+}
+
+/** The saved cards in the room, in the shape `deal` wants. */
+export const houseCards = (s: GameState): DeckCard[] =>
+  (s.house ?? []).flatMap((h) => h.cards.map((text, i) => ({ id: `${houseKey(h.id)}:${i}`, text, deck: houseKey(h.id) })));
 
 /** Drop any chosen deck the room no longer has access to (someone with the deck left, say). */
 function pruneDecks(s: GameState): void {
@@ -162,6 +218,7 @@ export function removePlayer(s: GameState, pid: string): GameState {
   delete next.players[pid];
   if (next.teams) next.teams.forEach((t) => (t.members = t.members.filter((m) => m !== pid)));
   next.order = next.order.filter((m) => m !== pid);
+  next.house = (next.house ?? []).filter((h) => h.by !== pid);
   if (next.phase === "lobby") pruneDecks(next); // a deck they brought leaves with them
   // Their cards stay in the bowl: the rulebook says so.
   if (next.turn && next.turn.giver === pid && next.phase === "turn") {
@@ -647,6 +704,7 @@ export function playAgain(s: GameState): GameState {
   next.cards = []; next.spare = []; next.bowl = []; next.pool = []; next.round = 0;
   next.teams = null; next.turn = null; next.pts = {}; next.given = {}; next.order = []; next.orderIdx = 0;
   next.turnsGiven = [0, 0]; next.suddenDeathWinner = null;
+  pruneDecks(next); // someone who left mid-game may have taken a deck with them
   return next;
 }
 
@@ -666,6 +724,7 @@ export interface PlayerView {
   settings: Settings;
   players: { id: string; name: string; avatar: number; connected: boolean; locked: boolean; team: 0 | 1 | null; lateJoiner: boolean }[];
   hostName: string;
+  house: { id: string; name: string; by: string; count: number }[];
   myHand: { text: string; deck: string }[];
   mySwapsLeft: number;
   myLocked: boolean;
@@ -709,6 +768,7 @@ export function viewFor(s: GameState, pid: string): PlayerView {
     hostName: s.players[s.host]?.name ?? "",
     settings: s.settings,
     access: roomAccess(s),
+    house: (s.house ?? []).map((h) => ({ id: h.id, name: h.name, by: h.by, count: h.cards.length })),
     players: playerList(s).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, locked: p.locked, team: teamOf(s, p.id), lateJoiner: p.lateJoiner })),
     myHand: me && s.phase === "pick" ? me.hand.map((i) => ({ text: s.cards[i].text, deck: s.cards[i].deck })) : [],
     mySwapsLeft: maxSwaps(s) - (me?.swaps ?? 0),

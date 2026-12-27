@@ -650,3 +650,31 @@ describe("entitlements", () => {
     expect(E.roomAccess(g).starterFull).toBe(false);
   });
 });
+
+describe("saved custom decks", () => {
+  const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
+  it("tidies names and cards", () => {
+    const c = E.cleanHouse(deck)!;
+    expect(c.name).toBe("Lake House");
+    expect(c.cards).toEqual(["Dave's boat", "The raccoon incident", "x".repeat(E.CUSTOM_MAX_CHARS)]);
+    expect(E.cleanHouse({ name: "", cards: ["a"] })).toBeNull();
+    expect(E.cleanHouse(null)).toBeNull();
+  });
+  it("puts a brought deck in play, deals it, and never shows its cards in the lobby", () => {
+    let s = E.bringHouse(lobby(), "p2", deck);
+    expect(s.settings.decks).toEqual(["starter", "house:abc-1"]);
+    const v = E.viewFor(s, "p3");
+    expect(v.house).toEqual([{ id: "abc-1", name: "Lake House", by: "p2", count: 3 }]);
+    expect(JSON.stringify(v)).not.toContain("raccoon");
+    s = E.deal(s, [...E.houseCards(s), ...CARDS], GROUPS, ctx());
+    const dealt = E.playerList(s).flatMap((p) => p.hand.map((i) => s.cards[i].deck));
+    expect(dealt.filter((d) => E.isHouse(d)).length).toBe(3);
+  });
+  it("leaves with its owner, and only the owner can take it back", () => {
+    const s = E.bringHouse(lobby(), "p2", deck);
+    expect(() => E.dropHouse(s, "p3", "abc-1")).toThrow("not_your_deck");
+    expect(E.dropHouse(s, "p2", "abc-1").settings.decks).toEqual(["starter"]);
+    expect(E.removePlayer(s, "p2").settings.decks).toEqual(["starter"]);
+    expect(E.updateSettings(s, { decks: ["starter"] }).house!.length).toBe(1);
+  });
+});

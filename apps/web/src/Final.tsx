@@ -3,6 +3,7 @@ import type { PlayerView } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Panel } from "./ui";
 import { Scoreboard } from "./Turn";
+import { SavePrompt } from "./House";
 
 export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn: Connection; tv?: boolean }) {
   const a = view.awards!;
@@ -23,6 +24,7 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
         </div>
       )}
       <Scoreboard view={view} />
+      {!tv && a.customs.length > 0 && <SavePrompt room={view.code} cards={a.customs.map((c) => c.text)} />}
       {!view.access.starterFull && (
         <div class="nudge">
           <b>That was the free Starter — 120 of 286 cards.</b> {tv ? <span>Unlock the rest at <b>vulgaracts.com/#store</b> · $4.99, one time.</span> : <span><a href="#store">Unlock all 286</a> · $4.99, one time. Or grab the <a href="#store">Launch Collection</a>: five decks, $14.99.</span>}
@@ -42,6 +44,7 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
       {a.customs.length > 0 && (
         <Panel title="Who wrote what">
           <div class="list">{a.customs.map((c, i) => <div key={i}><span>{c.text}</span><span><Avatar n={av(c.by)} size={20} /> {name(c.by)}</span></div>)}</div>
+          {tv && <p class="small ink">Save tonight's custom cards from your phone.</p>}
         </Panel>
       )}
       {view.isHost

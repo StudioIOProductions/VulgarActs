@@ -3,6 +3,7 @@ import type { Connection } from "./net";
 import { Avatar, Seg, Panel, DeckTile } from "./ui";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { useState } from "preact/hooks";
+import { MyHouseDecks } from "./House";
 
 const minFor = (mode: Settings["mode"]) => (mode === "ffa" ? 3 : 4);
 
@@ -57,6 +58,16 @@ export function SettingsPanel({ view, conn }: { view: PlayerView; conn: Connecti
             onToggle={() => { const next = on ? st.decks.filter((x) => x !== d.id) : [...st.decks, d.id]; setDecks(next.length ? next : [d.id]); }}
             onLocked={() => setLockedNote(d.title)} />;
         })}
+        {view.house.map((h) => {
+          const id = "house:" + h.id;
+          const on = st.decks.includes(id);
+          return (
+            <button key={id} type="button" class={"decktile house" + (on ? " on" : "")} aria-pressed={on} onClick={() => { const next = on ? st.decks.filter((x) => x !== id) : [...st.decks, id]; setDecks(next.length ? next : [id]); }}>
+              <span class="dt"><b>{h.name}</b><span>{h.count} custom {h.count === 1 ? "card" : "cards"} · {view.players.find((p) => p.id === h.by)?.name}</span></span>
+              <span class="dcheck">{on ? "✓ In play" : "Off"}</span>
+            </button>
+          );
+        })}
       </div>
       {lockedNote && <p class="small ink"><b>{lockedNote}</b> is locked. Anyone in the room who owns it can bring it: they sign in at <b>vulgaracts.com/#account</b> on their phone and rejoin. Or get it in the <b>store</b> at vulgaracts.com/#store. <a href="#" onClick={(e) => { e.preventDefault(); setLockedNote(""); }}>OK</a></p>}
       {!view.access.starterFull && <p class="small ink">Starter: the free {DECK_SUMMARIES.find((d) => d.id === "starter")!.freeCount} cards are in play. The full deck unlocks when anyone here owns it.</p>}
@@ -79,6 +90,7 @@ export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
         <p class="sub">{view.players.length} in the room{!view.isHost && view.hostName ? ` · ${view.hostName} is hosting` : ""}</p>
       </div>
       <Panel title="Who's here"><PlayerChips view={view} conn={conn} /></Panel>
+      <MyHouseDecks view={view} conn={conn} />
       {view.isHost && (
         <>
           <Panel title="Share the code"><div class="code">{view.code}</div><p class="sub">Friends open this same address and type the code.</p></Panel>

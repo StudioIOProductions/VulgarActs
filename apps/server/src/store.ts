@@ -26,6 +26,9 @@ export const CATALOG: Record<string, { name: string; cents: number; recurring?: 
   pass: { name: "Vulgar Acts Pass", cents: 1999, recurring: "year", description: "The Launch Collection to keep, plus every new deck while you're a member." },
 };
 
+/** Expansions build on the main deck: someone without it buys both in one checkout. */
+const EXPANSIONS = LAUNCH_SET.filter((k) => k !== "starter_full");
+
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
 /** Stripe's API wants application/x-www-form-urlencoded with bracketed nested keys. */
@@ -91,15 +94,18 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
     if (!sku || !item) return json({ error: "unknown sku" }, 400);
     const access = await accountAccess(acct.id, env);
     if (access.skus.includes(sku) || (sku === "launch" && LAUNCH_SET.every((k) => access.skus.includes(k)))) return json({ error: "You already own that." }, 409);
+    const withMain = EXPANSIONS.includes(sku) && !access.starterFull;
+    const main = CATALOG.starter_full;
     const customer = await customerFor(env, acct);
     const origin = url.origin;
     const session = await stripe(env, "checkout/sessions", {
       mode: item.recurring ? "subscription" : "payment",
       customer,
       client_reference_id: acct.id,
-      metadata: { account_id: acct.id, sku },
+      metadata: { account_id: acct.id, sku, ...(withMain ? { with_main: "1" } : {}) },
       ...(item.recurring ? { subscription_data: { metadata: { account_id: acct.id, sku } } } : {}),
-      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: item.cents, product_data: { name: item.name, description: item.description }, ...(item.recurring ? { recurring: { interval: item.recurring } } : {}) } }],
+      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: item.cents, product_data: { name: item.name, description: item.description }, ...(item.recurring ? { recurring: { interval: item.recurring } } : {}) } },
+        ...(withMain ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: main.cents, product_data: { name: main.name, description: main.description } } }] : [])],
       success_url: `${origin}/#store?done=${sku}`,
       cancel_url: `${origin}/#store`,
       allow_promotion_codes: true,
@@ -132,19 +138,20 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
           // Expiry comes from the subscription; set a year now and let subscription events keep it exact.
           await grant(env, accountId, "pass", `stripe:${o.subscription}`, new Date(Date.now() + 366 * 86400000).toISOString());
         } else {
+          if (o.metadata?.with_main) await grant(env, accountId, "starter_full", `stripe:${o.id}`);
           await grant(env, accountId, sku, `stripe:${o.id}`);
         }
-        await env.DB.prepare("INSERT INTO purchases (id, account_id, sku, stripe_ref, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(event.id, accountId, sku, o.subscription ?? o.id, o.amount_total ?? null, new Date().toISOString()).run();
+        await env.DB.prepare("INSERT INTO purchases (id, account_id, sku, stripe_ref, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(event.id, accountId, o.metadata?.with_main ? `starter_full+${sku}` : sku, o.subscription ?? o.id, o.amount_total ?? null, new Date().toISOString()).run();
       }
     }
 
     if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "invoice.paid") {
-      const sub = event.type === "invoice.paid" ? await stripe(env, `subscriptions/${o.subscription}`) : o;
+      const sub = event.type === "invoice.paid" ? await stripe(env, `subscriptions/${o.subscription ?? o.parent?.subscription_details?.subscription}`) : o;
       const accountId = sub.metadata?.account_id;
       if (accountId) {
+        const ends = (sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end) * 1000; // newer Stripe versions keep it on the item
         const active = sub.status === "active" || sub.status === "trialing" || sub.status === "past_due";
-        const until = active && !sub.cancel_at_period_end ? new Date(sub.current_period_end * 1000).toISOString()
-          : active ? new Date(sub.current_period_end * 1000).toISOString() // cancelled at period end: keep until then
+        const until = active ? new Date(ends).toISOString() // also when cancelled: it runs to the end of the paid period
           : new Date().toISOString(); // ended: expire now; the Launch Collection rows stay
         await env.DB.prepare("UPDATE entitlements SET expires_at = ?, source = ? WHERE account_id = ? AND sku = 'pass'").bind(until, `stripe:${sub.id}`, accountId).run();
         await env.DB.prepare("INSERT OR IGNORE INTO purchases (id, account_id, sku, stripe_ref, amount_cents, created_at) VALUES (?, ?, 'pass', ?, NULL, ?)").bind(event.id, accountId, sub.id, new Date().toISOString()).run();

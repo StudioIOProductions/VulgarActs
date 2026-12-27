@@ -50,6 +50,14 @@ export interface Access {
   starterFull: boolean;
 }
 
+/** Custom cards someone saved from an earlier game and brought to this room. In play as deck id `house:<id>`. */
+export interface HouseDeck {
+  id: string;
+  name: string;
+  by: string; // player id
+  cards: string[];
+}
+
 export interface DeckCard {
   id: string;
   text: string;
@@ -101,6 +109,8 @@ export interface GameState {
   phase: Phase;
   host: string;
   settings: Settings;
+  /** Absent in rooms created before saved decks existed. */
+  house?: HouseDeck[];
   players: Record<string, Player>;
   cards: DeckCard[]; // dealable cards for this game, after variant filtering
   spare: number[]; // undealt card indexes, for redraws

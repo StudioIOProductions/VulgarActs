@@ -188,6 +188,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM entitlements WHERE account_id = ?").bind(acct.id),
+      env.DB.prepare("DELETE FROM house_decks WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM magic_links WHERE email = ?").bind(acct.email),
       env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(acct.id),
     ]);

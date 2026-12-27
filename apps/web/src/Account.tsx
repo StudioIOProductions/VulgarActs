@@ -4,6 +4,7 @@ import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
 import { me, startSignIn, signOut, portal, submitCode, deleteAccount, type Me } from "./net";
 import { openExternal } from "./native";
+import { HouseManager } from "./House";
 
 const ERRORS: Record<string, string> = {
   used: "That link was already used. Ask for a fresh one.",
@@ -21,8 +22,8 @@ export function Account() {
   const [codeBusy, setCodeBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
-  // Someone sent here from the store goes straight back once they're in.
-  const landed = (m: Me) => { setWho(m); if (m.signedIn && sessionStorage.getItem("va_after_signin") === "store") { sessionStorage.removeItem("va_after_signin"); location.hash = "store"; } };
+  // Someone sent here from the store or the save page goes straight back once they're in.
+  const landed = (m: Me) => { setWho(m); const to = sessionStorage.getItem("va_after_signin"); if (m.signedIn && (to === "store" || to === "save")) { sessionStorage.removeItem("va_after_signin"); location.hash = to; } };
   useEffect(() => { me().then(landed); }, []);
 
   const go = async () => {
@@ -71,6 +72,7 @@ export function Account() {
           {who.decks.length === 0 && !who.starterFull && <p class="small">Just the free Starter so far. <a href="#store">Browse the store</a>.</p>}
           <p class="small">Decks you own come with you into any room: host or join from this phone and the lobby unlocks them for everyone there.</p>
         </Panel>
+        <HouseManager full={who.starterFull} />
         <div class="row"><button onClick={out}>Sign out</button><button class="yellow" onClick={() => { location.hash = "store"; }}>Store</button><button class="primary" onClick={() => { location.hash = "play"; }}>Play</button></div>
         <Panel title="Delete my account" cls="danger">
           {!confirmDel

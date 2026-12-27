@@ -8,9 +8,9 @@ const SHOWCASE: { id: string; title: string; art: string; rating: string; blurb:
   ...DECK_SUMMARIES.map((d) => ({
     id: d.id, title: d.title, art: d.art, rating: d.rating,
     blurb: d.id === "starter" ? `Comes with the game. ${d.freeCount} cards free; unlock all ${d.count} for $4.99.` : d.description,
-    price: d.id === "starter" ? "Free" : `$${d.price.toFixed(2)}`,
+    price: d.id === "starter" ? "Free" : `$${d.price.toFixed(2)} + main deck`,
   })),
-  { id: "patent", title: "Patent Rejected", art: "/img/box-patent.png", rating: "17+", blurb: "Inventions nobody asked for. Products that should not exist. Ideas the government turned down.", price: "$2.99", soon: true },
+  { id: "patent", title: "Patent Rejected", art: "/img/box-patent.png", rating: "17+", blurb: "Inventions nobody asked for. Products that should not exist. Ideas the government turned down.", price: "$2.99 + main deck", soon: true },
 ];
 
 function DeckShowcase({ onPlay }: { onPlay: (e: Event) => void }) {
@@ -106,7 +106,7 @@ export function Landing() {
           <img src="/img/studio-io.png" alt="Studio IO" width="72" height="35" />
           <span>© {new Date().getFullYear()} Studio IO. Vulgar Acts and the Vulgar Acts box art are trademarks of Studio IO. All rights reserved.</span>
         </div>
-        <span>vulgaracts.com · For adults. Custom cards never leave your room. · <a href="#store">Store</a> · <a href="#account">Account</a> · <a href="#terms">Terms</a> · <a href="#privacy">Privacy</a></span>
+        <span>vulgaracts.com · For adults. We never publish your custom cards. · <a href="#store">Store</a> · <a href="#account">Account</a> · <a href="#terms">Terms</a> · <a href="#privacy">Privacy</a></span>
       </footer>
     </div>
   );

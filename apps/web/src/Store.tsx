@@ -4,6 +4,7 @@ import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
 import { me, catalog, checkout, type Me, type Catalog } from "./net";
 import { isNative } from "./native";
+import { unsavedCards } from "./House";
 
 const LAUNCH = ["starter_full", "afterdark", "office", "pop", "patent"];
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -26,6 +27,9 @@ export function Store() {
   const signedIn = !!who && who.signedIn;
   const skus = signedIn ? (who as Extract<Me, { signedIn: true }>).skus : [];
   const owns = (sku: string) => skus.includes(sku) || (sku === "launch" && LAUNCH.every((k) => skus.includes(k))) || (sku !== "pass" && sku !== "launch" && skus.includes("pass"));
+  // Expansions build on the main deck: without it, one checkout covers both.
+  const hasMain = owns("starter_full");
+  const needsMain = (sku: string) => sku !== "starter_full" && !hasMain;
   const passActive = skus.includes("pass");
   const toSignIn = () => { sessionStorage.setItem("va_after_signin", "store"); location.hash = "account"; };
 
@@ -48,15 +52,15 @@ export function Store() {
   return (
     <>
       <div class="row between"><Wordmark small /><span class="pill">Deck store</span></div>
-      {done && <Panel><h3>{owns(done) ? "It's yours." : "Thanks — finishing up…"}</h3><p class="sub">{owns(done) ? "The deck is on your account and comes with you into any room." : "Payment went through. Your decks appear here within a few seconds."}</p></Panel>}
-      {note && <p class="small ink"><b>{note}</b></p>}
-      {cat && !cat.live && !isNative() && <p class="small ink">The store is in preview — nothing can be bought yet.</p>}
-      {isNative() && <p class="small ink">Buying inside the app is coming in the next update. Decks you already own are all here.</p>}
+      {done && <Panel><h3>{owns(done) ? "It's yours." : "Thanks — finishing up…"}</h3><p class="sub">{owns(done) ? "The deck is on your account and comes with you into any room." : "Payment went through. Your decks appear here within a few seconds."}</p>{owns("starter_full") && unsavedCards().length > 0 && <button class="primary" onClick={() => { location.hash = "save"; }}>Save tonight's custom cards</button>}</Panel>}
+      {note && <p class="small"><b>{note}</b></p>}
+      {cat && !cat.live && !isNative() && <p class="small">The store is in preview — nothing can be bought yet.</p>}
+      {isNative() && <p class="small">Buying inside the app is coming in the next update. Decks you already own are all here.</p>}
 
       <Panel tone="paper" cls="offer">
         <img class="offerart" src="/img/everything.jpg" alt="" />
         <h2>Launch Collection</h2>
-        <p class="sub"><b>Five decks, 500+ cards, yours forever</b> — the full Starter plus After Dark, Office Party, Pop Culture Trash and Patent Rejected.</p>
+        <p class="sub"><b>Five decks, 500+ cards, yours forever</b> — the full Starter plus After Dark, Office Party, Pop Culture Trash and Patent Rejected. Save as many custom decks as you like.</p>
         <div class="row between"><span class="price">{price("launch")} <small>one time</small></span><Btn sku="launch" label="Get the collection" /></div>
         <p class="small">Saves $2 on buying the five separately.</p>
       </Panel>
@@ -68,17 +72,19 @@ export function Store() {
         <div class="row between"><span class="price">{price("pass")}</span>{passActive ? <button class="owned" disabled>Active</button> : <Btn sku="pass" label="Get the Pass" />}</div>
       </Panel>
 
-      <h3 class="or">Or just pick a deck</h3>
+      <h3 class="or">Or start with the main deck</h3>
+      {who !== null && !hasMain && <p class="small">Expansions need the main deck. Add one now and both go in the same checkout.</p>}
       {DECK_SUMMARIES.map((d) => {
         const sku = d.id === "starter" ? "starter_full" : d.id;
         return (
           <div key={d.id} class={"deckrow"} style={{ borderColor: d.color }}>
             <img src={d.art} alt="" />
             <div class="info">
-              <b>{d.id === "starter" ? "Full Starter" : d.title}</b>
+              <b>{d.id === "starter" ? "Main deck" : d.title}</b>
               <span class="small">{d.id === "starter" ? `${d.freeCount} cards free · unlock all ${d.count}` : `${d.count} cards`}{d.rating === "18+" ? " · 18+" : ""}</span>
+              {d.id === "starter" && <span class="small">Save your custom cards after every game.</span>}
               {SAMPLES[d.id] && <span class="small sample">{SAMPLES[d.id]}</span>}
-              <div class="row between"><span class="price">{price(sku)}</span><Btn sku={sku} label="Unlock" /></div>
+              <div class="row between"><span class="price">{price(sku)}{!owns(sku) && needsMain(sku) && cat && <small> + {money(cat.prices.starter_full.cents)} main deck</small>}</span><Btn sku={sku} label={needsMain(sku) ? "Get both" : "Unlock"} /></div>
             </div>
           </div>
         );
@@ -87,6 +93,8 @@ export function Store() {
       <Panel title="How paying works">
         <ul class="plain">
           <li><b>Playing is free.</b> No account to join, host, or play the {DECK_SUMMARIES.find((d) => d.id === "starter")!.freeCount}-card Starter.</li>
+          <li><b>The main deck comes first.</b> Expansions add to it, so you'll need it to buy them one at a time. The Launch Collection and Pass include it.</li>
+          <li><b>Keep your inside jokes.</b> Saving custom cards comes with the main deck, the Launch Collection and the Pass.</li>
           <li><b>One buyer unlocks the room.</b> If anyone in the room owns a deck, the host can put it in the bowl.</li>
           <li><b>Buy once, play anywhere.</b> Decks are tied to your email, not your phone.</li>
           <li><b>No ads, no energy, no loot boxes.</b> Decks are the only thing for sale.</li>
