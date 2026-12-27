@@ -10,6 +10,8 @@ export type ClientMsg =
   /** A host screen (TV, laptop): watches the room without taking a seat. Has host powers if it created the room. */
   | { t: "watch"; pid: string }
   | { t: "action"; name: ActionName; args?: Record<string, unknown> }
+  | { t: "away" } // the phone is being put to sleep or the app sent to the background
+  | { t: "beat" } // liveness; answered by the runtime without waking the room (BEAT)
   | { t: "ping" };
 
 export type ActionName =
@@ -42,6 +44,10 @@ export type ServerMsg =
   | { t: "view"; view: PlayerView; now: number }
   | { t: "error"; code: string; message?: string }
   | { t: "buzz"; by: string; at: number }
+  | { t: "beat" }
   | { t: "pong"; now: number };
+
+/** Exact bytes: the runtime matches this string itself. */
+export const BEAT = '{"t":"beat"}';
 
 export type { PlayerView, Settings, Pick };

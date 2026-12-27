@@ -32,6 +32,8 @@ export interface Player {
   avatar: number; // 0..11, index into the avatar set
   joined: number;
   connected: boolean;
+  awaySince?: number; // ms epoch of the last drop; only meaningful while not connected
+  acct?: string; // signed-in account, so the same person can take their seat back from another browser or the app
   /** Indexes into the deck card list dealt to this player. */
   hand: number[];
   swaps: number; // times they have swapped cards this game
@@ -97,7 +99,7 @@ export interface Turn {
   cur: number | null; // bowl index on screen
   endsAt: number; // ms epoch; 0 when not live
   pausedAt: number; // ms epoch when paused; 0 otherwise
-  pausedBy: "giver" | "host" | null;
+  pausedBy: "giver" | "host" | "away" | null; // "away": the giver's phone dropped, the clock waits for them
   giverPauseUsed: boolean;
   why: TurnEnd;
   bonus: number;

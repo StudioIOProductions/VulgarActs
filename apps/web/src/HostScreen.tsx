@@ -11,6 +11,7 @@ import { SettingsPanel, TeamsPanel } from "./Lobby";
 import { Scoreboard, useSecondsLeft, useBuzzShake, ROUND_NAMES } from "./Turn";
 import { FinalScreen } from "./Final";
 import { Qr } from "./Qr";
+import { keepScreenOn, siteUrl } from "./native";
 import { sfx, soundEnabled, setSound, unlock } from "./sound";
 
 const RULES = ["Say anything you like. Not a word that's on the card.", "Say exactly one word. Then act it out.", "No sound at all. Mime it."];
@@ -22,6 +23,7 @@ export function HostScreen({ code }: { code: string }) {
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
   const [sound, setSoundState] = useState(soundEnabled());
+  useEffect(() => keepScreenOn(), []);
   useEffect(() => {
     const off = conn.on((m) => {
       if (m.t === "view") { setView(m.view); setStatus("open"); }
@@ -31,7 +33,7 @@ export function HostScreen({ code }: { code: string }) {
     return () => { off(); conn.close(); };
   }, [conn]);
   useSoundCues(view);
-  const joinUrl = `${location.origin}${location.pathname}#${code}`;
+  const joinUrl = `${siteUrl()}#${code}`;
   const toggleSound = () => { const on = !sound; setSound(on); setSoundState(on); if (on) sfx.got(); };
 
   if (!view) return <div class="stage tv"><div class="wide"><Wordmark /><Panel><p>{status === "reconnecting" ? "Reconnecting…" : "Opening the room…"}</p></Panel></div></div>;
@@ -164,12 +166,13 @@ function TurnTV({ view, conn }: { view: PlayerView; conn: Connection }) {
     <div class="cols">
       <div class="col">
         <div class={"alert tvalert tvbox" + (t.status === "paused" ? " pausedbox" : "")}>
-          <p class="tag ink">{t.status === "ready" ? "Up next" : t.status === "paused" ? "Paused" : "Giving clues"}</p>
+          <p class="tag ink">{t.status === "ready" ? "Up next" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : "Giving clues"}</p>
           <h1 class="huge"><Avatar n={giver?.avatar ?? 0} size={56} /> {giver?.name}</h1>
           <p class="rule">{who} · Round {view.round + 1}: {ROUND_NAMES[view.round]}</p>
           {t.status === "ready"
-            ? <p class="sub">Waiting for {giver?.name} to tap Ready…</p>
+            ? <p class="sub">{giver?.connected ? `Waiting for ${giver.name} to tap Ready…` : `${giver?.name}'s phone dropped out. Waiting for them to come back…`}</p>
             : <div class={"timer tvtimer" + (secs <= 10 && t.status === "live" ? " hot" : "")}>{secs}</div>}
+          {t.status === "paused" && t.pausedBy === "away" && <p class="sub">{giver?.connected ? `${giver.name} is back and can resume.` : `${giver?.name}'s phone dropped out. No time is lost.`}</p>}
           {t.status !== "ready" && <p class="sub">{view.poolSize} left in the bowl · got {t.gotCount} · skips used {t.skips}</p>}
         </div>
         {view.isHost && t.status === "ready" && <button onClick={() => conn.action("skipGiver")}>{giver?.name} isn't here, skip to next giver</button>}

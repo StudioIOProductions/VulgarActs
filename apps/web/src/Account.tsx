@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
-import { me, startSignIn, signOut, portal, submitCode, deleteAccount, type Me } from "./net";
+import { me, startSignIn, signOut, portal, submitCode, deleteAccount, roomToReturnTo, type Me } from "./net";
 import { openExternal } from "./native";
 import { HouseManager } from "./House";
 
@@ -12,10 +12,21 @@ const ERRORS: Record<string, string> = {
   bad: "That link didn't look right. Ask for a fresh one.",
 };
 
+const PENDING = "va_signin_pending";
+function pendingEmail(): string {
+  try { const x = JSON.parse(localStorage.getItem(PENDING) ?? ""); if (x.email && Date.now() - x.at < 15 * 60 * 1000) return x.email; } catch {}
+  return "";
+}
+const setPending = (email: string) => { try { email ? localStorage.setItem(PENDING, JSON.stringify({ email, at: Date.now() })) : localStorage.removeItem(PENDING); } catch {} };
+
 export function Account() {
   const [who, setWho] = useState<Me | null>(null);
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
+  // Fetching the code means leaving for the mail app, and phones often reload the page behind your back. Pick up where you were.
+  const [waiting] = useState(pendingEmail);
+  const [email, setEmail] = useState(waiting);
+  const [state, setState] = useState<"idle" | "busy" | "sent">(waiting ? "sent" : "idle");
+  const [room, setRoom] = useState<string | null>(null);
+  useEffect(() => { roomToReturnTo().then(setRoom); }, []);
   const [err, setErr] = useState(() => { const m = location.hash.match(/err=(\w+)/); return m ? ERRORS[m[1]] ?? ERRORS.bad : ""; });
   const [devLink, setDevLink] = useState("");
   const [code, setCode] = useState("");
@@ -23,7 +34,7 @@ export function Account() {
   const [confirmDel, setConfirmDel] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   // Someone sent here from the store or the save page goes straight back once they're in.
-  const landed = (m: Me) => { setWho(m); const to = sessionStorage.getItem("va_after_signin"); if (m.signedIn && (to === "store" || to === "save")) { sessionStorage.removeItem("va_after_signin"); location.hash = to; } };
+  const landed = (m: Me) => { setWho(m); if (m.signedIn) setPending(""); const to = sessionStorage.getItem("va_after_signin"); if (m.signedIn && to && (to === "store" || to === "save" || /^[A-Z]{4}$/.test(to))) { sessionStorage.removeItem("va_after_signin"); location.hash = to; } };
   useEffect(() => { me().then(landed); }, []);
 
   const go = async () => {
@@ -33,7 +44,7 @@ export function Account() {
     const r = await startSignIn(e);
     if (!r.ok) { setErr(r.error); setState("idle"); return; }
     if (r.devLink) { setDevLink(r.devLink); if (r.devCode) setCode(r.devCode); }
-    setState("sent");
+    setPending(e); setState("sent");
   };
   const enterCode = async () => {
     const c = code.replace(/\D/g, "");
@@ -56,6 +67,13 @@ export function Account() {
 
   if (who === null) return <><div class="row between"><Wordmark small /><span class="pill">Account</span></div><p class="small">One sec…</p></>;
 
+  if (!who.signedIn && who.offline) return (
+    <>
+      <div class="row between"><Wordmark small /><span class="pill">Account</span></div>
+      <Panel title="Can't reach the server"><p class="sub">You haven't been signed out. This phone just couldn't connect.</p><button class="primary" onClick={() => { setWho(null); me().then(landed); }}>Try again</button></Panel>
+    </>
+  );
+
   if (who.signedIn) {
     const owned = DECK_SUMMARIES.filter((d) => d.id === "starter" || who.decks.includes(d.id));
     const starter = DECK_SUMMARIES.find((d) => d.id === "starter")!;
@@ -65,6 +83,7 @@ export function Account() {
         <div class="row between"><Wordmark small /><span class="pill">Account</span></div>
         <Panel title="You're in">
           <p class="sub">Signed in as <b>{who.email}</b>. Anything you buy follows this email to any phone, web or app.</p>
+          {room && <button class="primary" onClick={() => { location.hash = room; }}>Back to room {room}</button>}
         </Panel>
         <Panel title="Your decks">
           {passDate && <p class="sub"><b>Vulgar Acts Pass</b> active until {passDate}. Every deck, including new ones. <a href="#" onClick={async (e) => { e.preventDefault(); const r = await portal(); if (r.ok) openExternal(r.data.url); }}>Manage or cancel</a></p>}
@@ -96,7 +115,7 @@ export function Account() {
         <button class="primary big" disabled={codeBusy || code.replace(/\D/g, "").length !== 6} onClick={enterCode}>{codeBusy ? "Checking…" : "Sign in"}</button>
         <p class="small">The email also has a link; tapping it works if your mail app opens it in this browser. The code is the sure thing. Both last 15 minutes.</p>
         {devLink && <p class="small">Dev build, no mail set up — the code is filled in for you.</p>}
-        <p class="small">Nothing arrived? Check spam, or <a href="#" onClick={(e) => { e.preventDefault(); setState("idle"); setCode(""); }}>try a different email</a>.</p>
+        <p class="small">Nothing arrived? Check spam, or <a href="#" onClick={(e) => { e.preventDefault(); setPending(""); setState("idle"); setCode(""); }}>try a different email</a>.</p>
       </Panel>
       <p class="small"><a href="#" onClick={back}>← Front page</a></p>
     </>

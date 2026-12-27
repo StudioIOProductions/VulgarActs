@@ -651,6 +651,69 @@ describe("entitlements", () => {
   });
 });
 
+describe("phones that drop", () => {
+  const T = 1_000_000;
+  it("keeps the giver's turn if they only just dropped, but not if they're long gone", () => {
+    let s = started();
+    const g = E.giverFor(s)!;
+    s = E.setConnected(s, g, false, T);
+    expect(E.announceTurn(s, T + 60_000).turn!.giver).toBe(g);
+    expect(E.announceTurn(s, T + E.AWAY_GRACE_MS + 1).turn!.giver).not.toBe(g);
+  });
+  it("one phone dropping never costs or repeats somebody else's turn", () => {
+    let s = started(6);
+    const line = s.teams![s.turnTeam].members;
+    s = E.setConnected(s, line[0], false, 0); // long gone
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      s = E.announceTurn(s, T);
+      if (line.includes(s.turn!.giver)) seen.push(s.turn!.giver);
+      if (i === 1) s = E.setConnected(s, line[0], true, T); // and back
+      s = E.startTurn(s, s.turn!.giver, ctx());
+      s = { ...E.endTurn(s, "time", ctx()), phase: "round" as const, turn: null, turnTeam: (1 - s.turnTeam) as 0 | 1 };
+    }
+    expect(seen).toEqual([line[1], line[2], line[0]]);
+  });
+  it("stops the clock when the giver drops mid-turn and gives the time back", () => {
+    let s = live();
+    const g = s.turn!.giver, end = s.turn!.endsAt;
+    s = E.setConnected(s, g, false, T + 10_000);
+    expect(s.turn!.status).toBe("paused");
+    s = E.tick(s, ctx(T + 600_000));
+    expect(s.phase).toBe("turn");
+    s = E.join(s, g, "Back", ctx(T + 100_000));
+    expect(s.turn!.status).toBe("paused"); // they start it when they're ready
+    s = E.resume(s, g, ctx(T + 100_000));
+    expect(s.turn!.endsAt).toBe(end + 90_000);
+    expect(s.turn!.giverPauseUsed).toBe(false);
+  });
+  it("never stalls: a whole team away still gets a giver, a whole team gone hands over", () => {
+    let s = started();
+    const t = s.turnTeam, team = [...s.teams![t].members];
+    for (const p of team) s = E.setConnected(s, p, false, 0);
+    expect(team).toContain(E.announceTurn(s, T).turn!.giver);
+    for (const p of team) s = E.removePlayer(s, p);
+    expect(E.announceTurn(s, T).turn!.team).toBe(1 - t);
+  });
+  it("removing someone keeps the rotation on the same person", () => {
+    let s = started(6);
+    s.teams![s.turnTeam].next = 1;
+    const line = [...s.teams![s.turnTeam].members];
+    expect(E.giverFor(E.removePlayer(s, line[0]))).toBe(line[1]);
+    expect(E.giverFor(E.removePlayer(s, line[1]))).toBe(line[2]);
+  });
+  it("gives a signed-in player their seat back from another browser, and nobody else", () => {
+    let s = E.join(E.createGame("KXRT", "p1"), "p1", "Jordan", ctx(), 0, undefined, "acct-1");
+    expect(E.seatFor(s, "new", "Jordan", "acct-1")).toBe("new"); // still connected: a second person
+    s = E.setConnected(s, "p1", false, T);
+    expect(E.seatFor(s, "new", "jordan ", "acct-1")).toBe("p1");
+    expect(E.seatFor(s, "new", "Becca", "acct-1")).toBe("new");
+    expect(E.seatFor(s, "new", "Jordan", "acct-2")).toBe("new");
+    expect(E.seatFor(s, "new", "Jordan")).toBe("new");
+    expect(JSON.stringify(E.viewFor(s, "p1"))).not.toContain("acct-1");
+  });
+});
+
 describe("saved custom decks", () => {
   const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
   it("tidies names and cards", () => {

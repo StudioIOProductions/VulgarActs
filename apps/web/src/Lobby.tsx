@@ -2,7 +2,8 @@ import type { PlayerView, Settings } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Seg, Panel, DeckTile } from "./ui";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { me as whoAmI } from "./net";
 import { MyHouseDecks } from "./House";
 
 const minFor = (mode: Settings["mode"]) => (mode === "ffa" ? 3 : 4);
@@ -69,13 +70,21 @@ export function SettingsPanel({ view, conn }: { view: PlayerView; conn: Connecti
           );
         })}
       </div>
-      {lockedNote && <p class="small ink"><b>{lockedNote}</b> is locked. Anyone in the room who owns it can bring it: they sign in at <b>vulgaracts.com/#account</b> on their phone and rejoin. Or get it in the <b>store</b> at vulgaracts.com/#store. <a href="#" onClick={(e) => { e.preventDefault(); setLockedNote(""); }}>OK</a></p>}
+      {lockedNote && <p class="small ink"><b>{lockedNote}</b> is locked. Anyone in the room who owns it can bring it: they tap <b>Sign in</b> in the lobby on their phone. Or get it in the <b>store</b> at vulgaracts.com/#store. <a href="#" onClick={(e) => { e.preventDefault(); setLockedNote(""); }}>OK</a></p>}
       {!view.access.starterFull && <p class="small ink">Starter: the free {DECK_SUMMARIES.find((d) => d.id === "starter")!.freeCount} cards are in play. The full deck unlocks when anyone here owns it.</p>}
       {st.decks.includes("afterdark") && <p class="small ink">After Dark is in play: every phone will show the 18+ mark before cards are dealt.</p>}
       <label>When someone buzzes a card word</label>
       <Seg id="buzz" value={st.buzzPenalty} options={[{ v: "card", label: "Lose the card" }, { v: "point", label: "Lose a point" }, { v: "none", label: "Nothing" }]} onChange={(v) => set({ buzzPenalty: v })} />
     </Panel>
   );
+}
+
+/** Signed-out phones get a way to bring their decks without losing the room: sign in, come straight back. */
+function SignInHint({ code }: { code: string }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => { whoAmI().then((m) => setShow(!m.signedIn && !m.offline)); }, []);
+  if (!show) return null;
+  return <p class="small">Own any decks? <a href="#account" onClick={() => sessionStorage.setItem("va_after_signin", code)}>Sign in to bring them</a>. You'll come straight back here.</p>;
 }
 
 export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
@@ -91,6 +100,7 @@ export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
       </div>
       <Panel title="Who's here"><PlayerChips view={view} conn={conn} /></Panel>
       <MyHouseDecks view={view} conn={conn} />
+      <SignInHint code={view.code} />
       {view.isHost && (
         <>
           <Panel title="Share the code"><div class="code">{view.code}</div><p class="sub">Friends open this same address and type the code.</p></Panel>

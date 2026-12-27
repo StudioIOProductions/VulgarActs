@@ -15,6 +15,9 @@ routes = [
 directory = "../web/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# Without this, tapping the emailed sign-in link (a page navigation) is answered with the web app instead of
+# the server, and never signs anyone in. "/" is here for the www/http redirect.
+run_worker_first = ["/", "/api/*", "/ws/*"]
 
 # Accounts and entitlements live in D1 (DEPLOY.md step 7). Create with `npx wrangler d1 create vulgar-acts`
 # and paste the database_id here; apply the schema with `npm run db:migrate`.

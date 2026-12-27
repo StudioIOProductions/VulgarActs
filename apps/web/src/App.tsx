@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { Connection, createRoom, roomExists, roomInfo, myPid, savedName, saveName, savedAvatar, saveAvatar } from "./net";
+import { Connection, createRoom, roomExists, roomInfo, myPid, savedName, saveName, savedAvatar, saveAvatar, seatIn, rememberRoom, forgetRoom, roomToReturnTo } from "./net";
+import { keepScreenOn } from "./native";
 import type { PlayerView } from "../../server/src/protocol";
 import { Wordmark, Avatar, Panel, AVATAR_COUNT } from "./ui";
 import { HostScreen } from "./HostScreen";
@@ -57,6 +58,8 @@ function Home() {
   const [join, setJoin] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => { roomToReturnTo().then(setLast); }, []);
   const go = async () => {
     const c = join.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(c)) return setErr("Codes are four letters.");
@@ -74,6 +77,12 @@ function Home() {
     <>
       <Wordmark />
       <p class="tag">Charades with a filthy mouth</p>
+      {last && (
+        <Panel title={`You're in room ${last}`}>
+          <p class="sub">Your seat is saved.</p>
+          <button class="primary" onClick={() => { location.hash = last; }}>Back to the game</button>
+        </Panel>
+      )}
       <Panel title="Join a room">
         <input class="code" id="join-code" value={join} maxLength={4} autocapitalize="characters" autocomplete="off" placeholder="ABCD"
           onInput={(e) => { setJoin((e.target as HTMLInputElement).value.toUpperCase()); setErr(""); }}
@@ -108,7 +117,7 @@ function Room({ code }: { code: string }) {
   useEffect(() => {
     roomInfo(code).then((info) => {
       setPhase(info.phase ?? null);
-      if (info.ok && savedName() && info.players?.some((p) => p.id === myPid())) setJoined(true);
+      if (info.ok && savedName() && info.players?.some((p) => p.id === seatIn(code))) setJoined(true);
       setChecked(true);
     });
   }, [code]);
@@ -140,10 +149,11 @@ function Room({ code }: { code: string }) {
 }
 
 function Live({ code, name, avatar }: { code: string; name: string; avatar: number }) {
-  const [conn] = useState(() => new Connection(code, myPid(), name, avatar));
+  const [conn] = useState(() => new Connection(code, seatIn(code), name, avatar));
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
   const [err, setErr] = useState("");
+  useEffect(() => { rememberRoom(code); return keepScreenOn(); }, [code]);
   useEffect(() => {
     const off = conn.on((m) => {
       if (m.t === "view") { setView(m.view); setStatus("open"); setErr(""); }
@@ -175,7 +185,7 @@ function LeaveLink({ conn }: { conn: Connection }) {
   return (
     <div class="panel">
       <p>Leave the room? Your cards stay in the bowl.</p>
-      <div class="row"><button class="primary" onClick={() => { conn.action("leave"); setTimeout(() => { location.hash = "play"; }, 150); }}>Leave</button><button onClick={() => setArm(false)}>Stay</button></div>
+      <div class="row"><button class="primary" onClick={() => { conn.action("leave"); forgetRoom(); setTimeout(() => { location.hash = "play"; }, 150); }}>Leave</button><button onClick={() => setArm(false)}>Stay</button></div>
     </div>
   );
 }

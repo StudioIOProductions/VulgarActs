@@ -25,9 +25,14 @@ const normEmail = (e: string) => e.trim().toLowerCase();
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 
 function cookieValue(req: Request): string | null {
-  const m = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`));
+  const m = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`))
+    // The apps keep their own token: a header on requests, a subprotocol on the room socket.
+    ?? (req.headers.get("authorization") ?? "").match(/^Bearer ([a-f0-9]{64})$/)
+    ?? (req.headers.get("sec-websocket-protocol") ?? "").match(/(?:^|,\s*)va\.([a-f0-9]{64})/);
   return m ? m[1] : null;
 }
+/** Only the app shells get the raw token back; browsers use the cookie, which page scripts can't read. */
+const fromApp = (req: Request) => /^(capacitor|https?):\/\/localhost$/.test(req.headers.get("origin") ?? "");
 let sameSite = "Lax";
 /** Native shells that don't use the vulgaracts.com origin need a cross-site cookie; everyone else keeps Lax. */
 export const cookiePolicyFor = (req: Request) => { const o = req.headers.get("origin") ?? ""; sameSite = /^(capacitor|https?):\/\/localhost$/.test(o) ? "None" : "Lax"; };
@@ -152,7 +157,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     }
     await env.DB.prepare("UPDATE magic_links SET used_at = ? WHERE token_hash = ?").bind(now, link.token_hash).run();
     const session = await openSession(env, email, now);
-    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "set-cookie": setCookie(session, SESSION_TTL_MS / 1000) } });
+    return new Response(JSON.stringify({ ok: true, ...(fromApp(req) ? { token: session } : {}) }), { headers: { "content-type": "application/json", "set-cookie": setCookie(session, SESSION_TTL_MS / 1000) } });
   }
 
   if (url.pathname === "/api/auth/verify" && req.method === "GET") {
@@ -199,7 +204,12 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     const acct = await currentAccount(req, env);
     if (!acct) return json({ signedIn: false });
     const a = await accountAccess(acct.id, env);
-    return json({ signedIn: true, email: acct.email, decks: a.decks, starterFull: a.starterFull, skus: a.skus, passUntil: a.passUntil });
+    // Every visit renews the year, so nobody who keeps playing is ever signed out.
+    const tok = cookieValue(req)!;
+    await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at < ?").bind(now + SESSION_TTL_MS, await sha256(tok), now + SESSION_TTL_MS - 7 * 24 * 60 * 60 * 1000).run();
+    const res = json({ signedIn: true, email: acct.email, decks: a.decks, starterFull: a.starterFull, skus: a.skus, passUntil: a.passUntil });
+    res.headers.set("set-cookie", setCookie(tok, SESSION_TTL_MS / 1000));
+    return res;
   }
 
   /* ---------- admin: hand out decks before the store exists ----------

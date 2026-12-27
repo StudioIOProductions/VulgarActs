@@ -174,7 +174,7 @@ function pruneDecks(s: GameState): void {
 
 export const AVATAR_COUNT = 16;
 
-export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar = 0, brings?: Access): GameState {
+export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar = 0, brings?: Access, acct?: string): GameState {
   const trimmed = name.trim().slice(0, 14);
   if (!trimmed) throw new RuleError("empty_name");
   const av = Number.isInteger(avatar) && avatar >= 0 && avatar < AVATAR_COUNT ? avatar : 0;
@@ -184,6 +184,7 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
     next.players[pid].avatar = av;
     next.players[pid].connected = true;
     if (brings) next.players[pid].brings = brings;
+    if (acct) next.players[pid].acct = acct;
     if (next.phase === "lobby") pruneDecks(next);
     return next;
   }
@@ -191,7 +192,7 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
   const late = s.phase !== "lobby";
   next.players[pid] = {
     id: pid, name: trimmed, avatar: av, joined: ctx.now, connected: true, hand: [], swaps: 0,
-    locked: false, picks: [], lateJoiner: late, ...(brings ? { brings } : {}),
+    locked: false, picks: [], lateJoiner: late, ...(brings ? { brings } : {}), ...(acct ? { acct } : {}),
   };
   if (late && next.teams) {
     // Late joiner: smaller team, guesser only this game.
@@ -205,19 +206,45 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
   return next;
 }
 
-export function setConnected(s: GameState, pid: string, connected: boolean): GameState {
-  if (!s.players[pid]) return s;
+/** The seat a returning player should get: their own, or the one they left when they come back signed in from another browser or the app. */
+export function seatFor(s: GameState, pid: string, name: string, acct?: string): string {
+  if (s.players[pid] || !acct) return pid;
+  const n = name.trim().toLowerCase();
+  return Object.values(s.players).find((p) => p.acct === acct && !p.connected && p.name.toLowerCase() === n)?.id ?? pid;
+}
+
+/** `now` is when they dropped or came back. If the giver drops mid-turn the clock stops until they return and tap Resume. */
+export function setConnected(s: GameState, pid: string, connected: boolean, now = 0): GameState {
+  if (!s.players[pid] || s.players[pid].connected === connected) return s;
   const next = clone(s);
   next.players[pid].connected = connected;
+  if (!connected) {
+    next.players[pid].awaySince = now;
+    const t = next.turn;
+    if (now && next.phase === "turn" && t && t.giver === pid) {
+      if (t.status === "live" && now < t.endsAt) { t.status = "paused"; t.pausedAt = now; t.pausedBy = "away"; }
+      else if (t.status === "paused" && t.pausedBy === "giver") t.pausedBy = "away";
+    }
+  }
   return next;
 }
 
 export function removePlayer(s: GameState, pid: string): GameState {
   if (!s.players[pid]) return s;
   const next = clone(s);
-  delete next.players[pid];
-  if (next.teams) next.teams.forEach((t) => (t.members = t.members.filter((m) => m !== pid)));
+  // Keep the rotation pointing at the same person after someone goes. (If the current giver goes, endTurn below steps on.)
+  const ending = next.phase === "turn" && next.turn?.giver === pid;
+  const reaim = (members: string[], from: number) => {
+    const line = members.filter((m) => s.players[m]?.locked && !s.players[m].lateJoiner);
+    const gone = line.indexOf(pid);
+    if (gone < 0) return from;
+    const at = from % line.length;
+    return (gone < at ? at - 1 : at) - (ending ? 1 : 0);
+  };
+  if (next.teams) next.teams.forEach((t) => { t.next = reaim(t.members, t.next); t.members = t.members.filter((m) => m !== pid); });
+  next.orderIdx = reaim(next.order, next.orderIdx);
   next.order = next.order.filter((m) => m !== pid);
+  delete next.players[pid];
   next.house = (next.house ?? []).filter((h) => h.by !== pid);
   if (next.phase === "lobby") pruneDecks(next); // a deck they brought leaves with them
   // Their cards stay in the bowl: the rulebook says so.
@@ -422,31 +449,40 @@ export const currentRound = (s: GameState) => ROUNDS[s.round];
 
 /* ---------- turns ---------- */
 
-/** Who gives clues next, honouring rotation and skipping disconnected or late players. */
-export function giverFor(s: GameState): string | null {
-  const eligible = (pid: string) => {
-    const p = s.players[pid];
-    return !!p && p.connected && p.locked && !p.lateJoiner;
-  };
-  if (s.settings.mode === "teams") {
-    const t = s.teams![s.turnTeam];
-    const live = t.members.filter(eligible);
-    if (!live.length) return null;
-    return live[t.next % live.length];
-  }
-  const live = s.order.filter(eligible);
-  if (!live.length) return null;
-  return live[s.orderIdx % live.length];
-}
+/** Someone whose phone dropped this recently still gets their turn; the room waits for them (the host can skip). */
+export const AWAY_GRACE_MS = 3 * 60 * 1000;
 
-export function announceTurn(s: GameState): GameState {
+/**
+ * Who gives clues next, and how far the rotation has to move to reach them. Positions are fixed for the
+ * game, so one phone dropping never shifts anybody else's turn. Late joiners only guess. If everyone left
+ * is long gone, the next in line is still named rather than the game stalling.
+ */
+function nextGiver(s: GameState, members: string[], from: number, now: number): { pid: string; offset: number } | null {
+  const line = members.filter((pid) => s.players[pid]?.locked && !s.players[pid].lateJoiner);
+  if (!line.length) return null;
+  const here = (pid: string) => { const p = s.players[pid]; return p.connected || (now > 0 && !!p.awaySince && now - p.awaySince < AWAY_GRACE_MS); };
+  for (let k = 0; k < line.length; k++) { const pid = line[(from + k) % line.length]; if (here(pid)) return { pid, offset: k }; }
+  return { pid: line[from % line.length], offset: 0 };
+}
+const giverSlot = (s: GameState, now: number) =>
+  s.settings.mode === "teams" ? nextGiver(s, s.teams![s.turnTeam].members, s.teams![s.turnTeam].next, now) : nextGiver(s, s.order, s.orderIdx, now);
+export const giverFor = (s: GameState, now = 0): string | null => giverSlot(s, now)?.pid ?? null;
+
+export function announceTurn(s: GameState, now = 0): GameState {
   requirePhase(s, "round");
-  const giver = giverFor(s);
-  if (!giver) throw new RuleError("no_eligible_giver");
   const next = clone(s);
+  let slot = giverSlot(next, now);
+  if (!slot && next.settings.mode === "teams") {
+    // Everyone on this team has left the room: the other team plays on.
+    next.turnTeam = (1 - next.turnTeam) as 0 | 1;
+    slot = giverSlot(next, now);
+  }
+  if (!slot) throw new RuleError("no_eligible_giver");
+  const giver = slot.pid;
+  if (next.settings.mode === "teams") next.teams![next.turnTeam].next += slot.offset; else next.orderIdx += slot.offset;
   next.phase = "turn";
   next.turn = {
-    giver, team: s.settings.mode === "teams" ? s.turnTeam : null, status: "ready", skips: 0, buzzes: 0,
+    giver, team: next.settings.mode === "teams" ? next.turnTeam : null, status: "ready", skips: 0, buzzes: 0,
     got: [], seen: [], cur: null, endsAt: 0, pausedAt: 0, pausedBy: null, giverPauseUsed: false, why: "", bonus: 0, credited: {},
   };
   return next;
@@ -639,7 +675,7 @@ export function continueGame(s: GameState, ctx: Ctx): GameState {
     if (next.settings.mode === "teams") next.turnTeam = (1 - next.turnTeam) as 0 | 1;
     next.phase = "round";
     next.turn = null;
-    return announceTurn(next);
+    return announceTurn(next, ctx.now);
   }
   next.round++;
   if (next.round < next.settings.rounds) return beginRound(next, ctx);
@@ -745,6 +781,7 @@ export interface PlayerView {
     got: { text: string; custom: boolean; by: string }[];
     endsAt: number;
     pausedAt: number;
+    pausedBy: "giver" | "host" | "away" | null;
     why: Turn["why"];
     bonus: number;
     /** Only present for the giver while live. */
@@ -784,7 +821,7 @@ export function viewFor(s: GameState, pid: string): PlayerView {
           giver: t.giver, team: t.team, status: t.status, skips: t.skips, skipsLeft: Math.max(0, s.settings.skipsPerTurn - t.skips),
           buzzes: t.buzzes, gotCount: t.got.length,
           got: t.status === "done" ? t.got.map((i) => ({ text: s.bowl[i].text, custom: s.bowl[i].custom, by: s.bowl[i].by })) : [],
-          endsAt: t.endsAt, pausedAt: t.pausedAt, why: t.why, bonus: t.bonus,
+          endsAt: t.endsAt, pausedAt: t.pausedAt, pausedBy: t.pausedBy, why: t.why, bonus: t.bonus,
           card: cur ? { text: cur.text, custom: cur.custom, by: cur.custom ? cur.by : null, deck: cur.deck } : null,
           canPause: isGiver ? !t.giverPauseUsed : pid === s.host,
         }

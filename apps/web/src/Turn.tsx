@@ -84,10 +84,14 @@ export function TurnPhone({ view, conn }: { view: PlayerView; conn: Connection }
     <>
       <div class="strip"><span><Avatar n={giver?.avatar ?? 0} size={22} /> {giver?.name} is up</span><span class={"timer" + (secs <= 10 && t.status === "live" ? " hot" : "")}>{t.status === "ready" ? "—" : secs}</span><span>{view.poolSize} left</span></div>
       <div class="alert shakeable">
-        <p class="tag ink">{t.status === "ready" ? "Get ready" : t.status === "paused" ? "Paused" : mine ? "Your team guesses" : "Other team is up"}</p>
-        <h1>{t.status === "ready" ? `Waiting for ${giver?.name}` : mine ? "Shout it out!" : "Watch and judge"}</h1>
+        <p class="tag ink">{t.status === "ready" ? "Get ready" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : mine ? "Your team guesses" : "Other team is up"}</p>
+        <h1>{t.status === "ready" || (t.pausedBy === "away" && !giver?.connected) ? `Waiting for ${giver?.name}` : mine ? "Shout it out!" : "Watch and judge"}</h1>
+        {giver && !giver.connected && <p class="sub">Their phone dropped out. {t.status === "ready" ? "Their turn is waiting for them." : "No time is lost."}</p>}
         <p class="sub">Round {view.round + 1}: {round}</p>
       </div>
+      {view.isHost && giver && !giver.connected && (t.status === "ready"
+        ? <button onClick={() => conn.action("skipGiver")}>Skip {giver.name}'s turn</button>
+        : <button onClick={() => conn.action("endTurn")}>End {giver.name}'s turn</button>)}
       <button class="buzz" disabled={t.status !== "live"} onClick={() => conn.action("buzz")}>Buzz!</button>
       <p class="small">Buzz if the giver says a word on the card. Anyone can.</p>
       <Scoreboard view={view} />
@@ -119,7 +123,7 @@ function GiverLive({ view, conn, secs }: { view: PlayerView; conn: Connection; s
     <>
       <div class="strip"><span>You</span><span class={"timer" + (secs <= 10 && !paused ? " hot" : "")}>{secs}</span><span>{view.poolSize} left</span></div>
       <div class={"bigcard shakeable" + (card?.custom ? " custom" : "") + deckClass(card?.deck) + (paused ? " paused" : "")} data-by={card?.by ? view.players.find((p) => p.id === card.by)?.name : ""}>
-        {paused ? "Paused" : card?.text}
+        {paused ? (t.pausedBy === "away" ? "You dropped out, so we stopped the clock" : "Paused") : card?.text}
       </div>
       <div class="strip white"><span>Round {view.round + 1}: {ROUND_NAMES[view.round]}</span><span>Skips <span class="pips">{Array.from({ length: view.settings.skipsPerTurn }, (_, i) => <i key={i} class={i < t.skips ? "used" : ""} />)}</span></span></div>
       <div class="row">

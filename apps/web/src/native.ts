@@ -4,8 +4,45 @@ import { Capacitor } from "@capacitor/core";
 export const isNative = () => Capacitor.isNativePlatform();
 export const platform = () => Capacitor.getPlatform() as "web" | "ios" | "android";
 
+/** The apps' sign-in, kept in the phone's own app storage: it survives restarts, updates and iOS clearing web data. */
+let token = "";
+export const appToken = () => token;
+export async function setAppToken(t: string): Promise<void> {
+  if (!isNative()) return;
+  token = t;
+  const { Preferences } = await import("@capacitor/preferences");
+  if (t) await Preferences.set({ key: "va_token", value: t }); else await Preferences.remove({ key: "va_token" });
+}
+
+/** Address to put in links and QR codes; inside the apps `location` is only a local shell. */
+export const siteUrl = () => (isNative() ? "https://vulgaracts.com/" : location.origin + location.pathname);
+
+/** Keep the screen on while a room is open. A phone that sleeps mid-game drops out of the room. */
+export function keepScreenOn(): () => void {
+  let off = false;
+  if (isNative()) {
+    const p = import("@capacitor-community/keep-awake");
+    p.then(({ KeepAwake }) => { if (!off) return KeepAwake.keepAwake(); }).catch(() => {});
+    return () => { off = true; p.then(({ KeepAwake }) => KeepAwake.allowSleep()).catch(() => {}); };
+  }
+  type Lock = { released: boolean; release(): Promise<void> };
+  const wl = (navigator as unknown as { wakeLock?: { request(k: "screen"): Promise<Lock> } }).wakeLock;
+  let lock: Lock | null = null, asking = false;
+  // Browsers drop the lock whenever the page is hidden, and some refuse it until there's been a tap.
+  const ask = async () => {
+    if (off || asking || !wl || document.hidden || (lock && !lock.released)) return;
+    asking = true;
+    try { lock = await wl.request("screen"); if (off) lock.release(); } catch {}
+    asking = false;
+  };
+  ask();
+  document.addEventListener("visibilitychange", ask); document.addEventListener("click", ask);
+  return () => { off = true; document.removeEventListener("visibilitychange", ask); document.removeEventListener("click", ask); lock?.release().catch(() => {}); };
+}
+
 export async function initNative(): Promise<void> {
   if (!isNative()) return;
+  try { const { Preferences } = await import("@capacitor/preferences"); token = (await Preferences.get({ key: "va_token" })).value ?? ""; } catch {}
   document.documentElement.classList.add("native", platform());
   const { App } = await import("@capacitor/app");
   const { StatusBar, Style } = await import("@capacitor/status-bar");
