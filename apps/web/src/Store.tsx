@@ -63,7 +63,9 @@ export function Store() {
         <h2>Launch Collection</h2>
         <p class="sub"><b>Five decks, 500+ cards, yours forever</b> — the full Starter plus After Dark, Office Party, Pop Culture Trash and Patent Rejected. Save as many custom decks as you like.</p>
         <div class="row between"><span class="price">{price("launch")} <small>one time</small></span><Btn sku="launch" label="Get the collection" /></div>
-        <p class="small">Saves $2 on buying the five separately.</p>
+        {!owns("launch") && <p class="small">{hasMain
+          ? "You already own the main deck, so adding the other decks one at a time costs you less than the collection."
+          : <><b>Buying together saves you $2.</b> If you want every deck, get this first: what you pay for a single deck doesn't come off the price later.</>}</p>}
       </Panel>
 
       {passOpen && <Panel tone="dark" cls="offer">
