@@ -42,7 +42,7 @@ const setCookie = (token: string, maxAgeSec: number) => `${COOKIE}=${token}; Pat
 export async function currentAccount(req: Request, env: Env): Promise<{ id: string; email: string } | null> {
   const tok = cookieValue(req);
   if (!tok || !env.DB) return null;
-  const row = await env.DB.prepare("SELECT a.id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?")
+  const row = await env.DB.prepare("SELECT a.id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ? AND a.blocked = 0")
     .bind(await sha256(tok), Date.now()).first<{ id: string; email: string }>();
   return row ?? null;
 }
@@ -194,6 +194,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
       env.DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM entitlements WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM house_decks WHERE account_id = ?").bind(acct.id),
+      env.DB.prepare("UPDATE reports SET author_account = NULL WHERE author_account = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM magic_links WHERE email = ?").bind(acct.email),
       env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(acct.id),
     ]);
@@ -226,6 +227,16 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
       const id = await findOrCreateAccount(env, b.email);
       await grant(env, id, b.sku, "admin", b.expiresAt ?? null);
       return json({ ok: true, email: normEmail(b.email), access: await accountAccess(id, env) });
+    }
+    // Reported custom cards, newest first, and the switch that shuts an account out of the service.
+    if (url.pathname === "/api/admin/reports" && req.method === "GET") {
+      const rows = await env.DB.prepare("SELECT text, reason, author_name, author_account, created_at FROM reports ORDER BY created_at DESC LIMIT 100").all<{ created_at: number }>();
+      return json(rows.results.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })));
+    }
+    if (url.pathname === "/api/admin/block" && req.method === "POST") {
+      const b = (await req.json().catch(() => ({}))) as { account?: string; blocked?: boolean };
+      const r = await env.DB.prepare("UPDATE accounts SET blocked = ? WHERE id = ? OR email = ?").bind(b.blocked === false ? 0 : 1, b.account ?? "", normEmail(b.account ?? "")).run();
+      return r.meta.changes ? json({ ok: true, blocked: b.blocked !== false }) : json({ error: "no such account" }, 404);
     }
     if (url.pathname === "/api/admin/accounts" && req.method === "GET") {
       const rows = await env.DB.prepare("SELECT a.email, a.created_at, a.last_seen_at, GROUP_CONCAT(e.sku) AS skus FROM accounts a LEFT JOIN entitlements e ON e.account_id = a.id GROUP BY a.id ORDER BY a.created_at DESC LIMIT 200").all();

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { blockedText } from "@vulgar-acts/engine";
 import { DECKS, ALL_CARDS, ALL_GROUPS, deckById, STARTER_FREE, themesOf } from "../src/index";
 
 describe("decks", () => {
@@ -41,5 +42,8 @@ describe("decks", () => {
     expect(themesOf("Accidental vasectomy")).not.toContain("teeth");
     expect(themesOf("My pet corn dog")).toEqual([]);
     expect(themesOf("Signing your own birthday card")).toEqual([]);
+  });
+  it("has nothing the players' own filter would refuse", () => {
+    expect(ALL_CARDS.filter((c) => blockedText(c.text)).map((c) => c.text)).toEqual([]);
   });
 });

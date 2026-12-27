@@ -6,6 +6,7 @@
  * so the server can keep history and the tests can compare before/after.
  * Anything time- or chance-dependent takes a Ctx {now, random}.
  */
+import { blockedText } from "./moderation";
 import {
   BowlCard, Ctx, DeckCard, GameState, Player, RuleError, Settings, Team, Turn, DEFAULT_SETTINGS, PickedCard, Access, HouseDeck,
 } from "./types";
@@ -141,6 +142,8 @@ export function bringHouse(s: GameState, pid: string, raw: { id?: unknown; name?
   if (!s.players[pid]) throw new RuleError("no_such_player");
   const d = cleanHouse(raw);
   if (!d || typeof raw.id !== "string" || !/^[0-9a-f-]{1,40}$/.test(raw.id)) throw new RuleError("bad_house_deck");
+  d.cards = d.cards.filter((c) => !blockedText(c));
+  if (!d.cards.length || blockedText(d.name)) throw new RuleError("bad_house_deck");
   const id = raw.id;
   const others = (s.house ?? []).filter((h) => h.id !== id);
   if (others.length >= HOUSE_MAX_IN_ROOM) throw new RuleError("too_many_house_decks");
@@ -189,6 +192,9 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
     if (next.phase === "lobby") pruneDecks(next);
     return next;
   }
+  if ((s.blocked ?? []).some((b) => b.pid === pid || (!!acct && b.acct === acct))) throw new RuleError("blocked_from_room");
+  const bad = blockedText(trimmed);
+  if (bad) throw new RuleError(bad);
   if (Object.keys(next.players).length >= MAX_PLAYERS) throw new RuleError("room_full");
   if (pid === s.host) delete next.hostLeft; // the host left and came back before anyone took over
   const late = s.phase !== "lobby";
@@ -264,6 +270,42 @@ export function takeHost(s: GameState, pid: string, ctx: Ctx): GameState {
   next.host = pid;
   delete next.hostLeft;
   return next;
+}
+
+/** The host removes someone and keeps them out: by device, and by account if they're signed in. */
+export function blockPlayer(s: GameState, pid: string): GameState {
+  const p = s.players[pid];
+  if (!p || pid === s.host) return s;
+  const next = removePlayer(s, pid);
+  next.blocked = [...(next.blocked ?? []), { pid, ...(p.acct ? { acct: p.acct } : {}) }];
+  return next;
+}
+
+/* ---------- reporting ---------- */
+
+const playerWritten = (c: BowlCard) => c.custom || isHouse(c.deck);
+const MAX_REPORTS = 3; // each, per game, so it can't be used to dodge hard cards all night
+
+/**
+ * Report a card a player wrote. It leaves the game at once: this round, later rounds, the end screen, and the
+ * saved deck it came from for the rest of the night. Points already scored stand. You can only report a card
+ * you've been shown.
+ */
+export function reportCard(s: GameState, pid: string, index: number, ctx: Ctx): GameState {
+  const c = s.bowl[index];
+  if (!s.players[pid] || !c || !playerWritten(c)) throw new RuleError("not_allowed");
+  if (c.pulled) return s;
+  const t = s.turn;
+  const live = s.phase === "turn" && !!t && t.cur === index;
+  if (!((live && t!.giver === pid) || (s.phase === "turnend" && !!t?.got.includes(index)) || s.phase === "final")) throw new RuleError("not_allowed");
+  if ((s.reports ?? []).filter((r) => r.reporter === pid).length >= MAX_REPORTS) throw new RuleError("too_many_reports");
+  const next = clone(s);
+  next.bowl[index].pulled = true;
+  next.pool = next.pool.filter((i) => i !== index);
+  const from = (next.house ?? []).find((h) => houseKey(h.id) === c.deck);
+  if (from) from.cards = from.cards.filter((x) => x !== c.text);
+  next.reports = [...(next.reports ?? []), { reporter: pid, author: c.custom ? c.by : from?.by ?? null }];
+  return live ? advance(next, ctx) : next;
 }
 
 export function removePlayer(s: GameState, pid: string): GameState {
@@ -412,6 +454,8 @@ export function deal(s: GameState, allCards: DeckCard[], groups: string[][], ctx
 
 export function renameTeam(s: GameState, team: 0 | 1, name: string): GameState {
   if (!s.teams) throw new RuleError("no_teams");
+  const bad = blockedText(name);
+  if (bad) throw new RuleError(bad);
   const next = clone(s);
   next.teams![team].name = name.trim().slice(0, 20) || TEAM_NAMES[team];
   return next;
@@ -495,6 +539,8 @@ export function lockPicks(s: GameState, pid: string, picks: Pick[]): GameState {
       const t = pk.custom.trim();
       if (!t) throw new RuleError("empty_custom");
       if (t.length > CUSTOM_MAX_CHARS) throw new RuleError("custom_too_long");
+      const bad = blockedText(t);
+      if (bad) throw new RuleError(bad);
       out.push({ text: t, custom: true });
     }
   }
@@ -541,7 +587,7 @@ export function startGame(s: GameState, ctx: Ctx): GameState {
 function beginRound(s: GameState, ctx: Ctx): GameState {
   const next = clone(s);
   next.phase = "round";
-  next.pool = shuffle(next.bowl.map((_, i) => i), ctx.random);
+  next.pool = shuffle(next.bowl.map((_, i) => i).filter((i) => !next.bowl[i].pulled), ctx.random);
   next.turn = null;
   if (next.settings.mode === "teams" && next.round > 0) {
     next.turnTeam = next.turnsGiven[0] <= next.turnsGiven[1] ? 0 : 1;
@@ -797,7 +843,7 @@ export interface Awards {
   mostSkipped: { index: number; text: string; skips: number } | null;
   hardestCustom: { index: number; text: string; by: string; skips: number } | null;
   /** Every custom card with its author, revealed at the end. */
-  customs: { text: string; by: string; skips: number }[];
+  customs: { text: string; by: string; skips: number; index: number }[];
 }
 
 export function awards(s: GameState): Awards {
@@ -816,11 +862,11 @@ export function awards(s: GameState): Awards {
   }
   const givers = Object.entries(s.given).sort((a, b) => b[1] - a[1]);
   const bestGiver = givers.length ? { id: givers[0][0], count: givers[0][1] } : null;
-  const bySkips = s.bowl.map((c, index) => ({ ...c, index })).sort((a, b) => b.skips - a.skips);
+  const bySkips = s.bowl.map((c, index) => ({ ...c, index })).filter((c) => !c.pulled).sort((a, b) => b.skips - a.skips);
   const mostSkipped = bySkips.length ? { index: bySkips[0].index, text: bySkips[0].text, skips: bySkips[0].skips } : null;
   const customs = bySkips.filter((c) => c.custom);
   const hardestCustom = customs.length ? { index: customs[0].index, text: customs[0].text, by: customs[0].by, skips: customs[0].skips } : null;
-  return { winner, tie, bestGiver, mostSkipped, hardestCustom, customs: customs.map((c) => ({ text: c.text, by: c.by, skips: c.skips })) };
+  return { winner, tie, bestGiver, mostSkipped, hardestCustom, customs: customs.map((c) => ({ text: c.text, by: c.by, skips: c.skips, index: c.index })) };
 }
 
 /** Tie-break: the host records which team won the sudden-death card. */
@@ -857,7 +903,7 @@ export function playAgain(s: GameState): GameState {
   }
   const again = new Set(s.shown ?? []);
   next.seenBefore = [...(s.seenBefore ?? []).filter((id) => !again.has(id)), ...again]; // in the order last seen
-  next.shown = [];
+  next.shown = []; next.reports = [];
   next.cards = []; next.spare = []; next.bowl = []; next.pool = []; next.round = 0;
   next.teams = null; next.turn = null; next.pts = {}; next.given = {}; next.order = []; next.orderIdx = 0;
   next.turnsGiven = [0, 0]; next.suddenDeathWinner = null;
@@ -901,18 +947,20 @@ export interface PlayerView {
     skipsLeft: number;
     buzzes: number;
     gotCount: number;
-    got: { text: string; custom: boolean; by: string }[];
+    got: { text: string; custom: boolean; by: string; report: number | null }[]; // report: index to report it by, when a player wrote it
     endsAt: number;
     pausedAt: number;
     pausedBy: "giver" | "host" | "away" | null;
     why: Turn["why"];
     bonus: number;
     /** Only present for the giver while live. */
-    card: { text: string; custom: boolean; by: string | null; deck: string | null } | null;
+    card: { text: string; custom: boolean; by: string | null; deck: string | null; report: number | null } | null;
     canPause: boolean;
   };
   awards: Awards | null;
   recap: Recap | null;
+  /** Host only: who the reported cards came from. */
+  reported: string[];
 }
 
 export function viewFor(s: GameState, pid: string): PlayerView {
@@ -946,13 +994,14 @@ export function viewFor(s: GameState, pid: string): PlayerView {
       ? {
           giver: t.giver, team: t.team, status: t.status, skips: t.skips, skipsLeft: Math.max(0, s.settings.skipsPerTurn - t.skips),
           buzzes: t.buzzes, gotCount: t.got.length,
-          got: t.status === "done" ? t.got.map((i) => ({ text: s.bowl[i].text, custom: s.bowl[i].custom, by: s.bowl[i].by })) : [],
+          got: t.status === "done" ? t.got.map((i) => (s.bowl[i].pulled ? { text: "Reported card, removed", custom: false, by: "", report: null } : { text: s.bowl[i].text, custom: s.bowl[i].custom, by: s.bowl[i].by, report: playerWritten(s.bowl[i]) ? i : null })) : [],
           endsAt: t.endsAt, pausedAt: t.pausedAt, pausedBy: t.pausedBy, why: t.why, bonus: t.bonus,
-          card: cur ? { text: cur.text, custom: cur.custom, by: cur.custom ? cur.by : null, deck: cur.deck } : null,
+          card: cur ? { text: cur.text, custom: cur.custom, by: cur.custom ? cur.by : null, deck: cur.deck, report: playerWritten(cur) ? t!.cur : null } : null,
           canPause: isGiver ? !t.giverPauseUsed : pid === s.host,
         }
       : null,
     awards: s.phase === "final" ? awards(s) : null,
     recap: s.phase === "final" ? recap(s) : null,
+    reported: pid === s.host ? (s.reports ?? []).flatMap((x) => (x.author && s.players[x.author] ? [x.author] : [])) : [],
   };
 }

@@ -2,7 +2,7 @@
  * Saved custom decks. After a game each phone quietly keeps that night's custom cards (localStorage),
  * so nothing is lost if the host starts another round while someone is still signing in.
  */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { PlayerView } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Wordmark, Panel } from "./ui";
@@ -30,7 +30,15 @@ function remember(room: string, cards: string[]) {
 /** On the end screen: the prompt. */
 export function SavePrompt({ room, cards }: { room: string; cards: string[] }) {
   const [n, setN] = useState(0);
-  useEffect(() => { remember(room, cards); setN(unsavedCards().length); }, [room, cards.join("|")]);
+  const had = useRef<string[]>([]);
+  useEffect(() => {
+    // A card reported while this screen is up mustn't stay behind to be saved.
+    const pulled = had.current.filter((c) => !cards.includes(c));
+    if (pulled.length) { const u = read(); write({ ...u, cards: u.cards.filter((c) => !pulled.includes(c)), seen: [room + "|" + cards.join("|"), ...u.seen] }); }
+    else remember(room, cards);
+    had.current = cards;
+    setN(unsavedCards().length);
+  }, [room, cards.join("|")]);
   if (!n) return null;
   return (
     <Panel cls="saveprompt">

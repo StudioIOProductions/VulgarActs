@@ -613,7 +613,7 @@ describe("player views", () => {
     s = { ...s, pool: [idx, ...s.pool.filter((i) => i !== idx)] };
     s = E.announceTurn(s); s = E.startTurn(s, s.turn!.giver, ctx());
     const v = E.viewFor(s, s.turn!.giver);
-    expect(v.turn!.card).toEqual({ text: "Inside joke", custom: true, by: "p1", deck: null });
+    expect(v.turn!.card).toEqual({ text: "Inside joke", custom: true, by: "p1", deck: null, report: idx });
   });
   it("everyone sees the timer, score, skips left and cards remaining", () => {
     const s = live();
@@ -825,6 +825,76 @@ describe("spreading themes", () => {
     const same = CARDS.slice(0, 40).map((c) => ({ ...c, themes: ["x"] }));
     const s = E.deal(lobby(6), same, [], ctx());
     expect(Object.values(s.players).every((p) => p.hand.length === E.HAND_SIZE)).toBe(true);
+  });
+});
+
+describe("what players may write", () => {
+  const rot = (w: string) => w.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97));
+  it("lets the filth through", () => {
+    for (const t of ["Dave's sinking boat", "Priya vs the GPS", "Fuck this parking meter", "Shitting on a snigger bar", "Spicy raccoon", "Baby with roid rage", "Naked in the Wendy's", "Marco's 30 year old couch sex", "Kids eating glue", "Grape stomping", "Therapist with a drum kit", "Child's Play VHS", "Mom's 2,000 bras"])
+      expect([t, E.blockedText(t)]).toEqual([t, null]);
+  });
+  it("stops slurs, spelled around or not", () => {
+    for (const w of ["snttbg", "fcvpf", "ergneqrq", "genaal"]) expect(E.blockedText("Some " + rot(w) + " thing")).toBe("blocked_slur");
+    expect(E.blockedText(rot("s.n.t.t.b.g"))).toBe("blocked_slur");
+    expect(E.blockedText(rot("snttbg").replace("o", "0"))).toBe("blocked_slur");
+  });
+  it("stops anything sexual about a minor, sexual violence, self-harm and contact details", () => {
+    for (const t of ["Naked kids", "Sex with a 15 year old", "Schoolgirl stripper", "pedo party"]) expect(E.blockedText(t)).toBe("blocked_minor");
+    for (const t of ["Raping the neighbour", "Kill yourself, Dave", "kys"]) expect(E.blockedText(t)).toBe("blocked_violence");
+    for (const t of ["Call 555-123-4567", "dave@mail.com", "see www.dave"]) expect(E.blockedText(t)).toBe("blocked_contact");
+  });
+  it("is enforced on cards, names and team names", () => {
+    const bad = rot("snttbg");
+    expect(() => E.join(lobby(), "p9", bad, ctx())).toThrow("blocked_slur");
+    const s = E.deal(lobby(), CARDS, GROUPS, ctx());
+    expect(() => E.lockPicks(s, "p1", [{ custom: bad }, { hand: 0 }, { hand: 1 }])).toThrow("blocked_slur");
+    expect(() => E.renameTeam(s, 0, bad)).toThrow("blocked_slur");
+  });
+});
+
+describe("reporting and blocking", () => {
+  const start = () => {
+    let s = E.deal(lobby(4), CARDS, GROUPS, ctx());
+    for (const p of E.playerList(s)) s = E.lockPicks(s, p.id, [{ custom: "card by " + p.name }, { hand: 0 }, { hand: 1 }]);
+    s = E.announceTurn(E.startGame(s, ctx()));
+    s = E.startTurn(s, s.turn!.giver, ctx());
+    // put a custom card on screen
+    const c = s.bowl.findIndex((b) => b.custom);
+    s.pool = [c, ...s.pool.filter((i) => i !== c)]; s.turn!.cur = c; s.turn!.seen = [c];
+    return { s, c };
+  };
+  it("pulls the card from this round, later rounds and the end screen, and tells only the host whose it was", () => {
+    const { s, c } = start();
+    const g = s.turn!.giver, other = Object.keys(s.players).find((p) => p !== g)!;
+    expect(() => E.reportCard(s, other, c, ctx())).toThrow("not_allowed"); // hasn't been shown it
+    let r = E.reportCard(s, g, c, ctx());
+    expect(r.turn!.cur).not.toBe(c);
+    expect(r.pool).not.toContain(c);
+    expect(E.viewFor(r, "p1").reported).toEqual([s.bowl[c].by]);
+    expect(E.viewFor(r, "p2").reported).toEqual([]);
+    r = { ...r, pool: [], phase: "turnend" };
+    r = E.continueGame(r, ctx());
+    expect(r.phase).toBe("round");
+    expect(r.pool).not.toContain(c);
+    expect(JSON.stringify(E.awards({ ...r, phase: "final" }))).not.toContain(s.bowl[c].text);
+  });
+  it("only covers cards players wrote, and only three each", () => {
+    const { s } = start();
+    const f = { ...s, phase: "final" as const };
+    expect(() => E.reportCard(f, "p2", f.bowl.findIndex((b) => !b.custom), ctx())).toThrow("not_allowed");
+    let r: GameState = f;
+    const mine = f.bowl.flatMap((b, i) => (b.custom ? [i] : []));
+    for (const i of mine.slice(0, 3)) r = E.reportCard(r, "p2", i, ctx());
+    expect(() => E.reportCard(r, "p2", mine[3], ctx())).toThrow("too_many_reports");
+  });
+  it("keeps a blocked player out by device and by account; a removed one can come back", () => {
+    let s = E.join(lobby(4), "p4", "Morgan", ctx(), 0, undefined, "a4");
+    expect(E.join(E.removePlayer(s, "p4"), "p4", "Morgan", ctx()).players.p4).toBeTruthy();
+    s = E.blockPlayer(s, "p4");
+    expect(() => E.join(s, "p4", "Morgan", ctx())).toThrow("blocked_from_room");
+    expect(() => E.join(s, "new", "Someone", ctx(), 0, undefined, "a4")).toThrow("blocked_from_room");
+    expect(E.blockPlayer(s, "p1").players.p1).toBeTruthy(); // the host can't be blocked
   });
 });
 

@@ -4,6 +4,7 @@ import type { Connection } from "./net";
 import { Avatar, Panel } from "./ui";
 import { Scoreboard } from "./Turn";
 import { SavePrompt } from "./House";
+import { Report, ReportedNotice } from "./Moderation";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 
 /**
@@ -60,10 +61,11 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
       </Panel>
       {a.customs.length > 0 && (
         <Panel title="Who wrote what">
-          <div class="list">{a.customs.map((c, i) => <div key={i}><span>{c.text}</span><span><Avatar n={av(c.by)} size={20} /> {name(c.by)}</span></div>)}</div>
+          <div class="list">{a.customs.map((c, i) => <div key={c.index}><span>{c.text}</span><span><Avatar n={av(c.by)} size={20} /> {name(c.by)}</span>{!tv && <Report index={c.index} conn={conn} text={c.text} />}</div>)}</div>
           {tv && <p class="small ink">Save tonight's custom cards from your phone.</p>}
         </Panel>
       )}
+      <ReportedNotice view={view} conn={conn} />
       {view.isHost
         ? <div class="row"><button class="yellow" onClick={() => conn.action("playAgain")}>Play again, same room</button></div>
         : <p class="small">The host can start another game.</p>}

@@ -8,6 +8,7 @@ import type { PlayerView, Pick } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Panel, deckClass, deckMark } from "./ui";
 import { PlayerChips } from "./Lobby";
+import { blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 
 const CUSTOM_MAX = 40;
 type Sel = { kind: "hand"; i: number } | { kind: "custom"; i: number };
@@ -19,6 +20,7 @@ export function PickScreen({ view, conn }: { view: PlayerView; conn: Connection 
   const [customs, setCustoms] = useState<string[]>([]);
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState("");
+  const [bad, setBad] = useState("");
   const me = view.players.find((p) => p.id === view.me);
 
   const toggle = (s: Sel) => {
@@ -30,6 +32,8 @@ export function PickScreen({ view, conn }: { view: PlayerView; conn: Connection 
   const addCustom = () => {
     const t = draft.trim();
     if (!t) return;
+    const why = blockedText(t);
+    if (why) return setBad(BLOCKED_MESSAGE[why]);
     const i = customs.length;
     setCustoms([...customs, t]);
     if (sel.length < need) setSel([...sel, { kind: "custom", i }]);
@@ -77,9 +81,10 @@ export function PickScreen({ view, conn }: { view: PlayerView; conn: Connection 
             <label for="ctext">Your card: an inside joke, last weekend, someone in this room</label>
             <div class="row">
               <input id="ctext" value={draft} maxLength={CUSTOM_MAX} placeholder="Up to 40 characters" autocomplete="off"
-                onInput={(e) => setDraft((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && addCustom()} />
+                onInput={(e) => { setDraft((e.target as HTMLInputElement).value); setBad(""); }} onKeyDown={(e) => e.key === "Enter" && addCustom()} />
               <button type="button" class="yellow" onClick={addCustom} disabled={!draft.trim()}>Add</button>
             </div>
+            {bad && <p class="err">{bad}</p>}
             <p class="small ink">{CUSTOM_MAX - draft.length} left</p>
           </div>
         )}

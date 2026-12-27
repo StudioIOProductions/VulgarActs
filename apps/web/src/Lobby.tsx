@@ -5,20 +5,23 @@ import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { useEffect, useState } from "preact/hooks";
 import { me as whoAmI } from "./net";
 import { MyHouseDecks } from "./House";
+import { RemoveBox } from "./Moderation";
 
 const minFor = (mode: Settings["mode"]) => (mode === "ffa" ? 3 : 4);
 
 export function PlayerChips({ view, showLock = false, conn }: { view: PlayerView; showLock?: boolean; conn?: Connection }) {
   const canRemove = !!conn && view.isHost;
+  const [ask, setAsk] = useState<string | null>(null);
   return (
-    <div class="chips">
+    <><div class="chips">
       {view.players.map((p) => (
         <span key={p.id} class={"chip av" + (p.connected ? "" : " off") + (showLock && p.locked ? " ok" : "") + (p.lateJoiner ? " late" : "")}>
           <Avatar n={p.avatar} size={22} />{p.name}{p.id === view.me ? " (you)" : ""}{p.connected ? "" : " · away"}{p.lateJoiner ? " · late" : ""}{showLock ? (p.locked ? " ✓" : " …") : ""}
-          {canRemove && p.id !== view.me && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => conn!.action("remove", { pid: p.id })}>×</button>}
+          {canRemove && p.id !== view.me && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setAsk(p.id)}>×</button>}
         </span>
       ))}
     </div>
+    {canRemove && <RemoveBox view={view} conn={conn!} pid={ask} onDone={() => setAsk(null)} />}</>
   );
 }
 

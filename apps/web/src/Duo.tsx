@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE } from "@vulgar-acts/decks";
-import { shuffle, ROUNDS, Spread, themeCaps } from "@vulgar-acts/engine";
+import { shuffle, ROUNDS, Spread, themeCaps, blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 import { Wordmark, Avatar, Seg, Panel, AVATAR_COUNT, deckClass, DeckTile, Gate18 } from "./ui";
 import { me } from "./net";
 import { Scoreboard } from "./Turn";
@@ -54,6 +54,14 @@ function DuoSetup({ onStart }: { onStart: (g: Game) => void }) {
   useEffect(() => { me().then((m) => { if (m.signedIn) setAccess({ decks: m.decks, starterFull: m.starterFull }); }); }, []);
   const [customs, setCustoms] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
+  const [bad, setBad] = useState("");
+  const addCard = () => {
+    const t = draft.trim();
+    if (!t || customs.length >= 10) return;
+    const why = blockedText(t);
+    if (why) return setBad(BLOCKED_MESSAGE[why]);
+    setCustoms([...customs, t]); setDraft("");
+  };
   const [pick, setPick] = useState<0 | 1 | null>(null);
   const ready = names[0].trim() && names[1].trim();
   const toggleDeck = (id: string) => {
@@ -90,7 +98,8 @@ function DuoSetup({ onStart }: { onStart: (g: Game) => void }) {
       </Panel>
       <Panel title="Add your own cards">
         <p class="sub">Optional. The app deals {BOWL} cards; swap some for inside jokes.</p>
-        <div class="row"><input value={draft} maxLength={40} placeholder="Up to 40 characters" autocomplete="off" onInput={(e) => setDraft((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === "Enter" && draft.trim()) { setCustoms([...customs, draft.trim()]); setDraft(""); } }} /><button type="button" class="yellow" disabled={!draft.trim() || customs.length >= 10} onClick={() => { setCustoms([...customs, draft.trim()]); setDraft(""); }}>Add</button></div>
+        <div class="row"><input value={draft} maxLength={40} placeholder="Up to 40 characters" autocomplete="off" onInput={(e) => { setDraft((e.target as HTMLInputElement).value); setBad(""); }} onKeyDown={(e) => { if (e.key === "Enter") addCard(); }} /><button type="button" class="yellow" disabled={!draft.trim() || customs.length >= 10} onClick={addCard}>Add</button></div>
+        {bad && <p class="err">{bad}</p>}
         {customs.length > 0 && <div class="chips">{customs.map((c, i) => <span key={i} class="chip">{c}<button class="x" aria-label="Remove" onClick={() => setCustoms(customs.filter((_, k) => k !== i))}>×</button></span>)}</div>}
       </Panel>
       <button class="primary" disabled={!ready} onClick={start}>Deal the bowl</button>

@@ -18,9 +18,10 @@ import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE, themesOf } from "@
 import { handleAuth, currentAccount, accountAccess } from "./auth";
 import { handleStore } from "./store";
 import { handleHouse } from "./house";
+import { fileReport, REASONS } from "./reports";
 import type { Access } from "@vulgar-acts/engine";
 
-export interface Env { ROOMS: DurableObjectNamespace; DB: D1Database; ASSETS?: Fetcher; POSTHOG_KEY?: string; POSTHOG_HOST?: string; RESEND_KEY?: string; MAIL_FROM?: string; ADMIN_KEY?: string; STRIPE_SECRET_KEY?: string; STRIPE_WEBHOOK_SECRET?: string }
+export interface Env { ROOMS: DurableObjectNamespace; DB: D1Database; ASSETS?: Fetcher; POSTHOG_KEY?: string; POSTHOG_HOST?: string; RESEND_KEY?: string; MAIL_FROM?: string; REPORT_TO?: string; ADMIN_KEY?: string; STRIPE_SECRET_KEY?: string; STRIPE_WEBHOOK_SECRET?: string }
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
@@ -192,11 +193,14 @@ export class Room {
 
     if (msg.t === "action") {
       if (!att.pid) return this.send(ws, { t: "error", code: "join_first" });
+      if (!this.game.players[att.pid] && att.pid !== this.game.host) return this.send(ws, { t: "error", code: "removed" });
       try {
         const before = this.game;
         this.game = this.apply(this.game, att.pid, msg.name, msg.args ?? {});
         if (msg.name === "buzz" && this.game !== before) this.broadcastRaw({ t: "buzz", by: att.pid, at: Date.now() });
         this.trackTransition(before, this.game, msg.name);
+        if (msg.name === "report" && this.game !== before) this.logReport(before, Number(msg.args?.index), String(msg.args?.reason ?? "other"));
+        if (msg.name === "remove" || msg.name === "block") this.showOut(String(msg.args?.pid ?? ""), msg.name === "block");
       } catch (e) { return this.sendErr(ws, e); }
       await this.commit();
     }
@@ -218,6 +222,24 @@ export class Room {
     await this.scheduleAlarm(); // a spectator leaving can also be the last one out
   }
   async webSocketError(ws: WebSocket) { return this.webSocketClose(ws); }
+
+  private logReport(g: GameState, index: number, reason: string) {
+    const c = g.bowl[index];
+    const author = c.custom ? c.by : (g.house ?? []).find((h) => E.houseKey(h.id) === c.deck)?.by;
+    const p = author ? g.players[author] : undefined;
+    this.ctx.waitUntil(fileReport(this.env, { text: c.text, reason: reason in REASONS ? reason : "other", authorName: p?.name ?? null, authorAccount: p?.acct ?? null }).catch((e) => console.error("[report]", e)));
+  }
+
+  /** Tell a removed player's phone, and stop sending it the game. */
+  private showOut(pid: string, blocked: boolean) {
+    if (!this.game || this.game.players[pid]) return;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment;
+      if (a.pid !== pid || pid === this.game.host) continue;
+      this.send(ws, { t: "error", code: blocked ? "blocked_from_room" : "removed" });
+      ws.serializeAttachment({ ...a, pid: null } satisfies Attachment);
+    }
+  }
 
   /** Is this player on a phone that's awake? */
   private present(pid: string, except?: WebSocket): boolean {
@@ -294,6 +316,8 @@ export class Room {
       case "continue": host(); return E.continueGame(g, c);
       case "playAgain": host(); return E.playAgain(g);
       case "remove": host(); return E.removePlayer(g, a.pid);
+      case "block": host(); return E.blockPlayer(g, a.pid);
+      case "report": return E.reportCard(g, pid, Number(a.index), c);
       case "renameTeam": host(); return E.renameTeam(g, a.team, a.name);
       case "moveTeam": host(); return E.movePlayerToTeam(g, a.pid, a.team);
       case "shuffleTeams": host(); return E.shuffleTeams(g, c);

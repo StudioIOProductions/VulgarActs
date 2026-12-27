@@ -143,3 +143,10 @@ So Claude's pushes go live without you running anything:
 
 ## Saved custom decks (migration 0004)
 Run `npm run db:migrate` from `apps/server` before `npm run deploy`. Without it, saving custom cards fails.
+
+## Reported cards (migration 0005)
+A reported custom card leaves the game at once and is saved for 90 days. To get each one by email, from `apps/server`:
+`npx wrangler secret put REPORT_TO` and type the address (uses the same Resend key as sign-in).
+Admin calls, all with the `x-admin-key` header:
+- `GET /api/admin/reports` lists the last 100.
+- `POST /api/admin/block` with `{"account":"<account id or email>"}` signs an account out for good; add `"blocked":false` to undo.

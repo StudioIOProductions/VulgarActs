@@ -10,6 +10,7 @@ import { Wordmark, Avatar, Panel } from "./ui";
 import { SettingsPanel, TeamsPanel } from "./Lobby";
 import { Scoreboard, useSecondsLeft, useBuzzShake, ROUND_NAMES } from "./Turn";
 import { FinalScreen } from "./Final";
+import { RemoveBox } from "./Moderation";
 import { Qr } from "./Qr";
 import { keepScreenOn, siteUrl } from "./native";
 import { sfx, soundEnabled, setSound, unlock } from "./sound";
@@ -23,6 +24,7 @@ export function HostScreen({ code }: { code: string }) {
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
   const [sound, setSoundState] = useState(soundEnabled());
+  const [ask, setAsk] = useState<string | null>(null);
   useEffect(() => keepScreenOn(), []);
   useEffect(() => {
     const off = conn.on((m) => {
@@ -49,6 +51,7 @@ export function HostScreen({ code }: { code: string }) {
           </div>
         </div>
 
+        {view.isHost && <RemoveBox view={view} conn={conn} pid={ask} onDone={() => setAsk(null)} />}
         {view.phase === "lobby" && (
           <div class="cols">
             <div class="col">
@@ -66,7 +69,7 @@ export function HostScreen({ code }: { code: string }) {
               <Panel title={`${view.players.length} in the room`}>
                 <div class="chips big">
                   {view.players.length === 0 && <span class="sub">Waiting for players…</span>}
-                  {view.players.map((p) => <span key={p.id} class={"chip av pop" + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name}{p.connected ? "" : " · away"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => conn.action("remove", { pid: p.id })}>×</button>}</span>)}
+                  {view.players.map((p) => <span key={p.id} class={"chip av pop" + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name}{p.connected ? "" : " · away"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setAsk(p.id)}>×</button>}</span>)}
                 </div>
               </Panel>
             </div>
@@ -86,7 +89,7 @@ export function HostScreen({ code }: { code: string }) {
               <Panel title="Building the bowl">
                 <p class="sub">Everyone picks {view.settings.cardsPerPlayer} cards on their phone, or writes their own.</p>
                 <div class="chips big">
-                  {view.players.map((p) => <span key={p.id} class={"chip av" + (p.locked ? " ok" : "") + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name} {p.locked ? "✓" : "…"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => conn.action("remove", { pid: p.id })}>×</button>}</span>)}
+                  {view.players.map((p) => <span key={p.id} class={"chip av" + (p.locked ? " ok" : "") + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name} {p.locked ? "✓" : "…"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setAsk(p.id)}>×</button>}</span>)}
                 </div>
                 <div class="bowlbar"><div class="fill" style={{ width: `${(100 * view.players.filter((p) => p.locked).length) / Math.max(1, view.players.length)}%` }} /></div>
                 <p><b>{view.players.filter((p) => p.locked).length} of {view.players.length}</b> locked in</p>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Connection, createRoom, roomExists, roomInfo, myPid, savedName, saveName, savedAvatar, saveAvatar, seatIn, rememberRoom, forgetRoom, roomToReturnTo } from "./net";
 import { keepScreenOn } from "./native";
-import { HOST_AWAY_MS } from "@vulgar-acts/engine";
+import { HOST_AWAY_MS, blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 import type { PlayerView } from "../../server/src/protocol";
 import { Wordmark, Avatar, Panel, AVATAR_COUNT } from "./ui";
 import { HostScreen } from "./HostScreen";
@@ -122,7 +122,8 @@ function Room({ code }: { code: string }) {
       setChecked(true);
     });
   }, [code]);
-  const submit = () => { if (!name.trim()) return; saveName(name.trim()); saveAvatar(avatar); setJoined(true); };
+  const [bad, setBad] = useState("");
+  const submit = () => { if (!name.trim()) return; const why = blockedText(name); if (why) return setBad(BLOCKED_MESSAGE[why]); saveName(name.trim()); saveAvatar(avatar); setJoined(true); };
   if (!checked) return <><Wordmark /><Panel><p>Checking room {code}…</p></Panel></>;
   if (!joined) {
     return (
@@ -134,6 +135,7 @@ function Room({ code }: { code: string }) {
           <label for="name">Your name</label>
           <input id="name" value={name} maxLength={14} autocomplete="off" placeholder="Name"
             onInput={(e) => setName((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+          {bad && <p class="err">{bad}</p>}
           <label>Pick a face</label>
           <div class="avatars">
             {Array.from({ length: AVATAR_COUNT }, (_, i) => (
@@ -154,15 +156,22 @@ function Live({ code, name, avatar }: { code: string; name: string; avatar: numb
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
   const [err, setErr] = useState("");
+  const [out, setOut] = useState<"" | "removed" | "blocked">("");
   useEffect(() => { rememberRoom(code); return keepScreenOn(); }, [code]);
   useEffect(() => {
     const off = conn.on((m) => {
       if (m.t === "view") { setView(m.view); setStatus("open"); setErr(""); }
-      if (m.t === "error") { if (m.code === "reconnecting") setStatus("reconnecting"); else setErr(friendly(m.code)); }
+      if (m.t === "error") { if (m.code === "reconnecting") setStatus("reconnecting"); else if (m.code === "removed" || m.code === "blocked_from_room") { setOut(m.code === "removed" ? "removed" : "blocked"); forgetRoom(); conn.close(); } else setErr(friendly(m.code)); }
     });
     return () => { off(); conn.close(); };
   }, [conn]);
 
+  if (out) return (
+    <><Wordmark /><Panel title={`You're out of room ${code}`}>
+      <p class="sub">The host removed you{out === "blocked" ? " and you can't rejoin this room" : ""}.</p>
+      <div class="row">{out === "removed" && <button class="primary" onClick={() => location.reload()}>Rejoin</button>}<button onClick={() => { location.hash = "play"; }}>Leave</button></div>
+    </Panel></>
+  );
   if (!view) return <><Wordmark /><Panel><p>{status === "reconnecting" ? "Reconnecting…" : `Joining room ${code}…`}</p>{err && <p class="sub">{err}</p>}</Panel></>;
   return (
     <>
@@ -214,6 +223,9 @@ export function friendly(code: string): string {
     too_few_players: "Not enough players yet. Teams need 4, Free-for-All needs 3.",
     not_all_locked: "Someone hasn't locked in their cards yet.",
     host_only: "Only the host can do that.",
+    ...BLOCKED_MESSAGE,
+    too_many_reports: "You've reported three cards this game. If it's bad, stop the game and email us.",
+    bad_house_deck: "That deck can't be used here.",
     host_is_here: "The host is back.",
     sign_in_to_host: "Sign in first, then you can take over.",
     room_full: "This room is full (16 players).",
