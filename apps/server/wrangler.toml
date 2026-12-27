@@ -43,6 +43,7 @@ enabled = true
 # Sign-in emails go through Resend (DEPLOY.md step 7): `npx wrangler secret put RESEND_KEY`
 [vars]
 MAIL_FROM = "Vulgar Acts <info@vulgaracts.com>"
+PASS_ON_SALE = "0" # "1" shows the Pass in the store. Give each new deck a "released" date in its JSON file.
 # Optional analytics (DEPLOY.md step 5): set with `npx wrangler secret put POSTHOG_KEY`
 # [vars]
 # POSTHOG_HOST = "https://us.i.posthog.com"

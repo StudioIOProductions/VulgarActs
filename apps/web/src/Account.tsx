@@ -86,7 +86,7 @@ export function Account() {
           {room && <button class="primary" onClick={() => { location.hash = room; }}>Back to room {room}</button>}
         </Panel>
         <Panel title="Your decks">
-          {passDate && <p class="sub"><b>Vulgar Acts Pass</b> active until {passDate}. Every deck, including new ones. <a href="#" onClick={async (e) => { e.preventDefault(); const r = await portal(); if (r.ok) openExternal(r.data.url); }}>Manage or cancel</a></p>}
+          {passDate && <p class="sub"><b>Vulgar Acts Pass</b> active until {passDate}. Every new deck released until then is yours to keep. <a href="#" onClick={async (e) => { e.preventDefault(); const r = await portal(); if (r.ok) openExternal(r.data.url); }}>Manage or cancel</a></p>}
           <div class="list">{owned.map((d) => <div key={d.id}><span>{d.title}</span><span class="small">{d.id === "starter" ? (who.starterFull ? `${d.count} cards · full` : `${starter.freeCount} of ${d.count} cards · free`) : `${d.count} cards`}</span></div>)}</div>
           {who.decks.length === 0 && !who.starterFull && <p class="small">Just the free Starter so far. <a href="#store">Browse the store</a>.</p>}
           <p class="small">Decks you own come with you into any room: host or join from this phone and the lobby unlocks them for everyone there.</p>

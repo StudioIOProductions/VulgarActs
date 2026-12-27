@@ -68,7 +68,7 @@ curl -X POST https://vulgaracts.com/api/admin/grant \
   -d '{"email":"someone@example.com","sku":"launch"}'
 ```
 
-SKUs: `starter_full`, `afterdark`, `office`, `pop`, `patent`, `launch` (the Launch Collection: all five, kept forever), `pass` (a year of everything; also grants the Launch Collection to keep). Add `"expiresAt":"2027-12-31T00:00:00Z"` to time-limit a grant. The email needn't have signed in yet; the account is created and the decks are waiting when they do.
+SKUs: `starter_full`, `afterdark`, `office`, `pop`, `patent`, `launch` (the Launch Collection: all five, kept forever), `pass` (a year of membership: grants the Launch Collection, plus every deck released during that year, all to keep). Add `"expiresAt":"2027-12-31T00:00:00Z"` to time-limit a grant. The email needn't have signed in yet; the account is created and the decks are waiting when they do.
 
 See who has what: `curl -H "x-admin-key: KEY" https://vulgaracts.com/api/admin/accounts`
 

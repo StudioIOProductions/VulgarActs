@@ -24,6 +24,8 @@ export interface Deck {
   free?: string[];
   language: string;
   version: number;
+  /** The day a deck came out, as an ISO date. Set it on every deck after the launch five: Pass members keep the decks released while they were members. */
+  released?: string;
   /** Cover image path and the tile colours the deck picker uses. */
   art: string;
   color: string;
@@ -41,6 +43,10 @@ export const ALL_GROUPS: string[][] = DECKS.flatMap((d) => d.groups);
 
 /** Card ids in the Starter that everyone gets without paying. */
 export const STARTER_FREE: string[] = (starter as Deck).free ?? [];
+
+/** Decks released inside any of these membership periods. ISO strings compare in date order. */
+export const decksReleasedDuring = (periods: { starts_at: string; ends_at: string }[], now = new Date().toISOString(), decks: Pick<Deck, "id" | "released">[] = DECKS): string[] =>
+  decks.filter((d) => d.released && d.released <= now && periods.some((p) => p.starts_at.slice(0, 10) <= d.released! && d.released! <= p.ends_at)).map((d) => d.id);
 
 /** What the lobby shows: id, title, size, rating. Never the cards. */
 export const DECK_SUMMARIES = DECKS.map((d) => ({ id: d.id, title: d.title, description: d.description, rating: d.rating, count: d.cards.length, freeCount: d.free ? d.free.length : d.cards.length, price: d.price, art: d.art, color: d.color, ink: d.ink }));

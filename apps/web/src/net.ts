@@ -218,7 +218,7 @@ export async function signOut(): Promise<void> {
 
 /* ---------- store ---------- */
 
-export type Catalog = { prices: Record<string, { cents: number; recurring: "year" | null }>; founders: { limit: number; left: number; sku: string }; live: boolean };
+export type Catalog = { prices: Record<string, { cents: number; recurring: "year" | null }>; founders: { limit: number; left: number; sku: string }; pass: { open: boolean; firstYear: number }; live: boolean };
 export async function catalog(): Promise<Catalog | null> {
   try { const r = await api("/api/store/catalog"); return r.ok ? r.json() : null; } catch { return null; }
 }

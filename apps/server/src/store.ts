@@ -15,7 +15,7 @@ import { currentAccount, grant, accountAccess, LAUNCH_SET } from "./auth";
 export const FOUNDERS_LIMIT = 500;
 export const FOUNDERS_SKU = "afterdark";
 
-/** Everything for sale. Prices in cents. The Pass is the one subscription. */
+/** Everything for sale. Prices in cents, the same on the website and in the apps. The Pass is the one subscription. */
 export const CATALOG: Record<string, { name: string; cents: number; recurring?: "year"; description: string }> = {
   starter_full: { name: "Vulgar Acts — Full Starter", cents: 499, description: "All 286 Starter cards. One time." },
   afterdark: { name: "Vulgar Acts — After Dark", cents: 299, description: "The 18+ deck. One time." },
@@ -23,8 +23,12 @@ export const CATALOG: Record<string, { name: string; cents: number; recurring?: 
   pop: { name: "Vulgar Acts — Pop Culture Trash", cents: 299, description: "One time." },
   patent: { name: "Vulgar Acts — Patent Rejected", cents: 299, description: "One time." },
   launch: { name: "Vulgar Acts — Launch Collection", cents: 1499, description: "Full Starter + After Dark + Office Party + Pop Culture Trash + Patent Rejected. Yours forever." },
-  pass: { name: "Vulgar Acts Pass", cents: 1999, recurring: "year", description: "The Launch Collection to keep, plus every new deck while you're a member." },
+  pass: { name: "Vulgar Acts Pass", cents: 999, recurring: "year", description: "Every new deck released while you're a member, yours to keep." },
 };
+/** First-ever year of the Pass. App stores only allow a first year that is cheaper than the renewal, so it's built this way round everywhere. */
+export const PASS_FIRST_YEAR = 499;
+/** The Pass stays off sale until PASS_ON_SALE = "1" is set in wrangler.toml. */
+const passOpen = (env: Env) => env.PASS_ON_SALE === "1";
 
 /** Expansions build on the main deck: someone without it buys both in one checkout. */
 const EXPANSIONS = LAUNCH_SET.filter((k) => k !== "starter_full");
@@ -44,7 +48,7 @@ function form(obj: Record<string, unknown>, prefix = ""): string[] {
   return out;
 }
 async function stripe(env: Env, path: string, body?: Record<string, unknown>): Promise<any> {
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+  const res = await fetch(`${env.STRIPE_API ?? "https://api.stripe.com"}/v1/${path}`, {
     method: body ? "POST" : "GET",
     headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
     body: body ? form(body).join("&") : undefined,
@@ -52,6 +56,14 @@ async function stripe(env: Env, path: string, body?: Record<string, unknown>): P
   const j = (await res.json()) as any;
   if (!res.ok) { console.error("[stripe]", path, res.status, JSON.stringify(j.error ?? j)); throw new Error(j.error?.message ?? "stripe error"); }
   return j;
+}
+
+/** The Stripe discount that turns the first $9.99 into $4.99. Made on first use. */
+async function firstYearCoupon(env: Env): Promise<string> {
+  const off = CATALOG.pass.cents - PASS_FIRST_YEAR, id = `va_pass_first_year_${off}`;
+  try { await stripe(env, `coupons/${id}`); }
+  catch { await stripe(env, "coupons", { id, amount_off: off, currency: "usd", duration: "once", name: "First year of the Pass" }); }
+  return id;
 }
 
 async function foundersClaimed(env: Env): Promise<number> {
@@ -72,7 +84,7 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
 
   if (url.pathname === "/api/store/catalog" && req.method === "GET") {
     const claimed = await foundersClaimed(env);
-    return json({ prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, { cents: v.cents, recurring: v.recurring ?? null }])), founders: { limit: FOUNDERS_LIMIT, left: Math.max(0, FOUNDERS_LIMIT - claimed), sku: FOUNDERS_SKU }, live: !!env.STRIPE_SECRET_KEY });
+    return json({ prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, { cents: v.cents, recurring: v.recurring ?? null }])), founders: { limit: FOUNDERS_LIMIT, left: Math.max(0, FOUNDERS_LIMIT - claimed), sku: FOUNDERS_SKU }, pass: { open: passOpen(env), firstYear: PASS_FIRST_YEAR }, live: !!env.STRIPE_SECRET_KEY });
   }
 
   if (url.pathname === "/api/store/founders" && req.method === "POST") {
@@ -92,10 +104,15 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
     const { sku } = (await req.json().catch(() => ({}))) as { sku?: string };
     const item = sku ? CATALOG[sku] : undefined;
     if (!sku || !item) return json({ error: "unknown sku" }, 400);
+    if (sku === "pass" && !passOpen(env)) return json({ error: "The Pass isn't on sale yet." }, 409);
     const access = await accountAccess(acct.id, env);
     if (access.skus.includes(sku) || (sku === "launch" && LAUNCH_SET.every((k) => access.skus.includes(k)))) return json({ error: "You already own that." }, 409);
     const withMain = EXPANSIONS.includes(sku) && !access.starterFull;
     const main = CATALOG.starter_full;
+    // The Pass sits on top of the Launch Collection: someone without it buys both in one payment. First year is cheaper, once per account.
+    const withLaunch = sku === "pass" && !LAUNCH_SET.every((k) => access.skus.includes(k));
+    const firstYear = sku === "pass" && !(await env.DB.prepare("SELECT 1 FROM pass_periods WHERE account_id = ? AND id LIKE 'stripe:%'").bind(acct.id).first());
+    const line = (it: { name: string; cents: number; description: string; recurring?: "year" }) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: it.cents, product_data: { name: it.name, description: it.description }, ...(it.recurring ? { recurring: { interval: it.recurring } } : {}) } });
     const customer = await customerFor(env, acct);
     const origin = url.origin;
     const session = await stripe(env, "checkout/sessions", {
@@ -104,11 +121,11 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
       client_reference_id: acct.id,
       metadata: { account_id: acct.id, sku, ...(withMain ? { with_main: "1" } : {}) },
       ...(item.recurring ? { subscription_data: { metadata: { account_id: acct.id, sku } } } : {}),
-      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: item.cents, product_data: { name: item.name, description: item.description }, ...(item.recurring ? { recurring: { interval: item.recurring } } : {}) } },
-        ...(withMain ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: main.cents, product_data: { name: main.name, description: main.description } } }] : [])],
+      line_items: [line(item), ...(withMain ? [line(main)] : []), ...(withLaunch ? [line(CATALOG.launch)] : [])],
+      ...(item.recurring ? { custom_text: { submit: { message: `Renews at $${(item.cents / 100).toFixed(2)} a year until you cancel. Cancel anytime from your account page.` } } } : {}),
       success_url: `${origin}/#store?done=${sku}`,
       cancel_url: `${origin}/#store`,
-      allow_promotion_codes: true,
+      ...(firstYear ? { discounts: [{ coupon: await firstYearCoupon(env) }] } : { allow_promotion_codes: true }), // Stripe allows one or the other
     });
     return json({ url: session.url });
   }
@@ -157,8 +174,9 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
         const ends = (sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end) * 1000; // newer Stripe versions keep it on the item
         const active = sub.status === "active" || sub.status === "trialing" || sub.status === "past_due";
         const until = active ? new Date(ends).toISOString() // also when cancelled: it runs to the end of the paid period
-          : new Date().toISOString(); // ended: expire now; the Launch Collection rows stay
+          : new Date().toISOString(); // ended: expire now; the Launch Collection and decks released during the membership stay
         await env.DB.prepare("UPDATE entitlements SET expires_at = ?, source = ? WHERE account_id = ? AND sku = 'pass'").bind(until, `stripe:${sub.id}`, accountId).run();
+        await env.DB.prepare("UPDATE pass_periods SET ends_at = ? WHERE id = ?").bind(until, `stripe:${sub.id}`).run();
         await env.DB.prepare("INSERT OR IGNORE INTO purchases (id, account_id, sku, stripe_ref, amount_cents, created_at) VALUES (?, ?, 'pass', ?, NULL, ?)").bind(event.id, accountId, sub.id, new Date().toISOString()).run();
       }
     }

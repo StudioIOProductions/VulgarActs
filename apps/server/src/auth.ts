@@ -10,7 +10,7 @@
  * so a copy of the database can't be used to sign in as anyone.
  */
 import type { Env } from "./index";
-import { DECK_SUMMARIES } from "@vulgar-acts/decks";
+import { DECK_SUMMARIES, decksReleasedDuring } from "@vulgar-acts/decks";
 
 const LINK_TTL_MS = 15 * 60 * 1000;
 const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
@@ -50,7 +50,8 @@ export async function currentAccount(req: Request, env: Env): Promise<{ id: stri
 /* ---------- what an account owns ----------
  * SKUs: one per paid deck (its deck id), "starter_full" for the rest of the Starter,
  * "launch" = the Launch Collection (expands to the five permanent rows when granted),
- * "pass" = the yearly Pass (expires; also grants the Launch Collection to keep).
+ * "pass" = the yearly Pass (expires). It is sold on top of the Launch Collection, and decks released
+ * while it was active (pass_periods) stay with the member for good.
  */
 export const LAUNCH_SET = ["starter_full", "afterdark", "office", "pop", "patent"];
 export const ALL_DECK_SKUS = () => DECK_SUMMARIES.filter((d) => d.id !== "starter").map((d) => d.id);
@@ -62,12 +63,13 @@ export async function accountAccess(accountId: string, env: Env): Promise<Accoun
   const rows = await env.DB.prepare("SELECT sku, expires_at FROM entitlements WHERE account_id = ? AND (expires_at IS NULL OR expires_at > ?)").bind(accountId, nowIso).all<{ sku: string; expires_at: string | null }>();
   const skus = rows.results.map((r) => r.sku);
   const pass = rows.results.find((r) => r.sku === "pass");
+  const periods = await env.DB.prepare("SELECT starts_at, ends_at FROM pass_periods WHERE account_id = ?").bind(accountId).all<{ starts_at: string; ends_at: string }>();
+  for (const d of decksReleasedDuring(periods.results, nowIso)) if (!skus.includes(d)) skus.push(d);
   const decks = new Set<string>();
   let starterFull = false;
   for (const sku of skus) {
     if (sku === "starter_full") starterFull = true;
-    else if (sku === "pass") { ALL_DECK_SKUS().forEach((d) => decks.add(d)); starterFull = true; }
-    else if (sku !== "launch") decks.add(sku);
+    else if (sku !== "launch" && sku !== "pass") decks.add(sku);
   }
   return { decks: [...decks], starterFull, skus, passUntil: pass?.expires_at ?? null };
 }
@@ -77,7 +79,11 @@ export async function grant(env: Env, accountId: string, sku: string, source: st
   const now = new Date().toISOString();
   const put = (k: string, exp: string | null) => env.DB.prepare("INSERT INTO entitlements (account_id, sku, source, granted_at, expires_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id, sku) DO UPDATE SET expires_at = excluded.expires_at, source = excluded.source, granted_at = excluded.granted_at").bind(accountId, k, source, now, exp).run();
   if (sku === "launch" || sku === "pass") for (const k of LAUNCH_SET) await put(k, null);
-  if (sku === "pass") await put("pass", expiresAt ?? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString());
+  if (sku === "pass") {
+    const until = expiresAt ?? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
+    await put("pass", until);
+    await env.DB.prepare("INSERT INTO pass_periods (id, account_id, starts_at, ends_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET ends_at = excluded.ends_at").bind(source === "admin" ? `admin:${accountId}` : source, accountId, now, until).run();
+  }
   else if (sku !== "launch") await put(sku, expiresAt);
 }
 
@@ -193,6 +199,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM entitlements WHERE account_id = ?").bind(acct.id),
+      env.DB.prepare("DELETE FROM pass_periods WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM house_decks WHERE account_id = ?").bind(acct.id),
       env.DB.prepare("UPDATE reports SET author_account = NULL WHERE author_account = ?").bind(acct.id),
       env.DB.prepare("DELETE FROM magic_links WHERE email = ?").bind(acct.email),

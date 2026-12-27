@@ -26,11 +26,12 @@ export function Store() {
 
   const signedIn = !!who && who.signedIn;
   const skus = signedIn ? (who as Extract<Me, { signedIn: true }>).skus : [];
-  const owns = (sku: string) => skus.includes(sku) || (sku === "launch" && LAUNCH.every((k) => skus.includes(k))) || (sku !== "pass" && sku !== "launch" && skus.includes("pass"));
+  const owns = (sku: string) => skus.includes(sku) || (sku === "launch" && LAUNCH.every((k) => skus.includes(k)));
   // Expansions build on the main deck: without it, one checkout covers both.
   const hasMain = owns("starter_full");
   const needsMain = (sku: string) => sku !== "starter_full" && !hasMain;
   const passActive = skus.includes("pass");
+  const passOpen = !!cat?.pass?.open;
   const toSignIn = () => { sessionStorage.setItem("va_after_signin", "store"); location.hash = "account"; };
 
   const buy = async (sku: string) => {
@@ -65,12 +66,13 @@ export function Store() {
         <p class="small">Saves $2 on buying the five separately.</p>
       </Panel>
 
-      <Panel tone="dark" cls="offer">
+      {passOpen && <Panel tone="dark" cls="offer">
         <img class="offerart" src="/img/pass.jpg" alt="" />
         <h2>Vulgar Acts Pass</h2>
-        <p class="sub"><b>For the obsessed.</b> The Launch Collection to keep, plus every new deck the day it drops for as long as you're a member. Cancel anytime; the collection stays yours.</p>
-        <div class="row between"><span class="price">{price("pass")}</span>{passActive ? <button class="owned" disabled>Active</button> : <Btn sku="pass" label="Get the Pass" />}</div>
-      </Panel>
+        <p class="sub"><b>For the obsessed.</b> Every new deck the day it drops. Decks released while you're a member are yours to keep, even if you cancel.</p>
+        <p class="sub">{money(cat!.pass.firstYear)} for your first year, then {money(cat!.prices.pass.cents)} a year.{!owns("launch") && <> The Pass adds to the Launch Collection, so your first payment covers both: <b>{money(cat!.prices.launch.cents + cat!.pass.firstYear)}</b>.</>}</p>
+        <div class="row between"><span class="price">{money(cat!.pass.firstYear)} <small>first year</small></span>{passActive ? <button class="owned" disabled>Active</button> : <Btn sku="pass" label={owns("launch") ? "Get the Pass" : "Get both"} />}</div>
+      </Panel>}
 
       <h3 class="or">Or start with the main deck</h3>
       {who !== null && !hasMain && <p class="small">Expansions need the main deck. Add one now and both go in the same checkout.</p>}
@@ -93,8 +95,8 @@ export function Store() {
       <Panel title="How paying works">
         <ul class="plain">
           <li><b>Playing is free.</b> No account to join, host, or play the {DECK_SUMMARIES.find((d) => d.id === "starter")!.freeCount}-card Starter.</li>
-          <li><b>The main deck comes first.</b> Expansions add to it, so you'll need it to buy them one at a time. The Launch Collection and Pass include it.</li>
-          <li><b>Keep your inside jokes.</b> Saving custom cards comes with the main deck, the Launch Collection and the Pass.</li>
+          <li><b>The main deck comes first.</b> Expansions add to it, so you'll need it to buy them one at a time. The Launch Collection includes it.</li>
+          <li><b>Keep your inside jokes.</b> Saving custom cards comes with the main deck and the Launch Collection.</li>
           <li><b>One buyer unlocks the room.</b> If anyone in the room owns a deck, the host can put it in the bowl.</li>
           <li><b>Buy once, play anywhere.</b> Decks are tied to your email, not your phone.</li>
           <li><b>No ads, no energy, no loot boxes.</b> Decks are the only thing for sale.</li>
