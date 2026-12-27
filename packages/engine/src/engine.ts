@@ -193,6 +193,7 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
     if (brings) next.players[pid].brings = brings;
     if (acct) next.players[pid].acct = acct;
     giveBack(next, pid);
+    tvHost(next, pid);
     if (next.phase === "lobby") pruneDecks(next);
     return next;
   }
@@ -206,6 +207,7 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
     id: pid, name: trimmed, avatar: av, joined: ctx.now, connected: true, hand: [], swaps: 0,
     locked: false, picks: [], lateJoiner: late, ...(brings ? { brings } : {}), ...(acct ? { acct } : {}),
   };
+  tvHost(next, pid);
   if (late && next.teams) {
     // Late joiner: smaller team, guesser only this game.
     const t = next.teams[0].members.length <= next.teams[1].members.length ? 0 : 1;
@@ -239,6 +241,32 @@ export function setConnected(s: GameState, pid: string, connected: boolean, now 
       else if (t.status === "paused" && t.pausedBy === "giver") t.pausedBy = "away";
     }
   }
+  return next;
+}
+
+/* ---------- who runs the game ---------- */
+
+/** The host, or the TV that opened the room. */
+export const runsGame = (s: GameState, pid: string) => pid === s.host || (!!s.screen && pid === s.screen);
+
+/**
+ * A room opened on a TV belongs to whoever set the night up: the first player signed in to an account. Until
+ * one arrives the first phone in looks after it, because playing free never needs an account.
+ */
+function tvHost(next: GameState, pid: string): void {
+  if (!next.screen || pid === next.host) return;
+  const now = next.players[next.host];
+  if (!now) next.host = pid;
+  else if (next.phase === "lobby" && !next.hostSet && !now.acct && next.players[pid].acct) next.host = pid;
+}
+
+/** Hand hosting to someone else in the room. */
+export function makeHost(s: GameState, pid: string): GameState {
+  if (!s.players[pid]) throw new RuleError("no_such_player");
+  const next = clone(s);
+  next.host = pid;
+  next.hostSet = true;
+  delete next.hostWas; delete next.hostLeft;
   return next;
 }
 
@@ -309,7 +337,9 @@ export function removePlayer(s: GameState, pid: string): GameState {
   const next = clone(s);
   if (next.hostWas === pid) delete next.hostWas; // the stand-in keeps it
   if (next.host === pid) {
-    if (next.hostWas) { next.host = next.hostWas; delete next.hostWas; } else next.hostLeft = true;
+    if (next.hostWas) { next.host = next.hostWas; delete next.hostWas; }
+    else if (next.screen) next.host = playerList(s).find((p) => p.id !== pid && p.connected)?.id ?? next.screen;
+    else next.hostLeft = true;
   }
   // Keep the rotation pointing at the same person after someone goes. (If the current giver goes, endTurn below steps on.)
   const ending = next.phase === "turn" && next.turn?.giver === pid;
@@ -744,7 +774,7 @@ export function pause(s: GameState, pid: string, ctx: Ctx): GameState {
   requirePhase(s, "turn");
   const t = s.turn!;
   if (t.status !== "live") throw new RuleError("turn_not_live");
-  const isHost = pid === s.host;
+  const isHost = runsGame(s, pid);
   if (!isHost) {
     if (pid !== t.giver) throw new RuleError("not_the_giver");
     if (t.giverPauseUsed) throw new RuleError("pause_used");
@@ -761,7 +791,7 @@ export function resume(s: GameState, pid: string, ctx: Ctx): GameState {
   requirePhase(s, "turn");
   const t = s.turn!;
   if (t.status !== "paused") throw new RuleError("not_paused");
-  if (pid !== s.host && pid !== t.giver) throw new RuleError("not_allowed");
+  if (!runsGame(s, pid) && pid !== t.giver) throw new RuleError("not_allowed");
   const next = clone(s);
   const nt = next.turn!;
   let pausedFor = ctx.now - nt.pausedAt;
@@ -969,7 +999,7 @@ export function viewFor(s: GameState, pid: string): PlayerView {
     code: s.code,
     phase: s.phase,
     me: pid,
-    isHost: pid === s.host,
+    isHost: runsGame(s, pid),
     hostName: s.players[s.host]?.name ?? "",
     hostGoneSince: hostGoneSince(s),
     canHost: !!me?.acct,
@@ -993,7 +1023,7 @@ export function viewFor(s: GameState, pid: string): PlayerView {
           got: t.status === "done" ? t.got.map((i) => ({ text: s.bowl[i].text, custom: s.bowl[i].custom, by: s.bowl[i].by })) : [],
           endsAt: t.endsAt, pausedAt: t.pausedAt, pausedBy: t.pausedBy, why: t.why, bonus: t.bonus,
           card: cur ? { text: cur.text, custom: cur.custom, by: cur.custom ? cur.by : null, deck: cur.deck } : null,
-          canPause: isGiver ? !t.giverPauseUsed : pid === s.host,
+          canPause: isGiver ? !t.giverPauseUsed : runsGame(s, pid),
         }
       : null,
     awards: s.phase === "final" ? awards(s) : null,

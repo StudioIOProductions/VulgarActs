@@ -70,13 +70,13 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
 
     if (url.pathname === "/api/rooms" && req.method === "POST") {
-      const body = (await req.json().catch(() => ({}))) as { host?: string };
+      const body = (await req.json().catch(() => ({}))) as { host?: string; tv?: boolean };
       if (!body.host) return json({ error: "host required" }, 400);
       // Mint until we find a code whose room is empty (collisions are rare but cheap to avoid).
       for (let i = 0; i < 5; i++) {
         const code = E.makeRoomCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-        const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, host: body.host }) });
+        const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, host: body.host, tv: !!body.tv }) });
         if (res.ok) return json({ code });
       }
       return json({ error: "could not mint a code" }, 503);
@@ -133,8 +133,9 @@ export class Room {
       if (this.game && this.game.phase !== "final" && Object.values(this.game.players).some((p) => p.connected)) {
         return json({ error: "taken" }, 409);
       }
-      const { code, host } = (await req.json()) as { code: string; host: string };
+      const { code, host, tv } = (await req.json()) as { code: string; host: string; tv?: boolean };
       this.game = E.createGame(code, host);
+      if (tv) this.game.screen = host;
       await this.save();
       this.track("room_created");
       return json({ ok: true, code });
@@ -193,7 +194,7 @@ export class Room {
 
     if (msg.t === "action") {
       if (!att.pid) return this.send(ws, { t: "error", code: "join_first" });
-      if (!this.game.players[att.pid] && att.pid !== this.game.host) return this.send(ws, { t: "error", code: "removed" });
+      if (!this.game.players[att.pid] && !E.runsGame(this.game, att.pid)) return this.send(ws, { t: "error", code: "removed" });
       try {
         const before = this.game;
         this.game = this.apply(this.game, att.pid, msg.name, msg.args ?? {});
@@ -235,7 +236,7 @@ export class Room {
     if (!this.game || this.game.players[pid]) return;
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment;
-      if (a.pid !== pid || pid === this.game.host) continue;
+      if (a.pid !== pid || E.runsGame(this.game, pid)) continue;
       this.send(ws, { t: "error", code: blocked ? "blocked_from_room" : "removed" });
       ws.serializeAttachment({ ...a, pid: null } satisfies Attachment);
     }
@@ -296,7 +297,7 @@ export class Room {
 
   private apply(g: GameState, pid: string, name: ActionName, a: Record<string, any>): GameState {
     const c = this.ctxNow();
-    const host = () => { if (pid !== g.host) throw new E.RuleError("host_only"); };
+    const host = () => { if (!E.runsGame(g, pid)) throw new E.RuleError("host_only"); };
     switch (name) {
       case "settings": host(); return E.updateSettings(g, a.patch ?? {});
       case "takeHost": return E.takeHost(g, pid, c);
@@ -316,6 +317,7 @@ export class Room {
       case "continue": host(); return E.continueGame(g, c);
       case "playAgain": host(); return E.playAgain(g);
       case "remove": host(); return E.removePlayer(g, a.pid);
+      case "makeHost": host(); return E.makeHost(g, a.pid);
       case "block": host(); return E.blockPlayer(g, a.pid);
       case "report": return E.reportCard(g, pid, Number(a.index));
       case "renameTeam": host(); return E.renameTeam(g, a.team, a.name);

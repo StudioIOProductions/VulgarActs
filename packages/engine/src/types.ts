@@ -117,6 +117,10 @@ export interface GameState {
   hostWas?: string;
   /** The host left the room for good (as opposed to a TV host, who never has a seat). */
   hostLeft?: boolean;
+  /** The TV or laptop that opened the room. It can run things too; the host is the first signed-in player (see tvHost). */
+  screen?: string;
+  /** Someone was handed hosting on purpose, so it no longer moves by itself. */
+  hostSet?: boolean;
   settings: Settings;
   /** Absent in rooms created before saved decks existed. */
   house?: HouseDeck[];

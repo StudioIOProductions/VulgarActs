@@ -62,15 +62,15 @@ function api(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(base() + path, { ...init, credentials: "include", headers: { ...(init.headers as Record<string, string>), ...(tok ? { authorization: "Bearer " + tok } : {}) } });
 }
 
-export async function createRoom(host: string): Promise<string> {
-  const r = await api("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ host }) });
+export async function createRoom(host: string, tv = false): Promise<string> {
+  const r = await api("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ host, tv }) });
   if (!r.ok) throw new Error("could not create room");
   return ((await r.json()) as { code: string }).code;
 }
 
-export interface RoomInfo { ok: boolean; phase?: string; players?: { id: string; name: string; avatar?: number }[] }
+export interface RoomInfo { ok: boolean; /** The server answered and there is no such room (not just a bad connection). */ gone?: boolean; phase?: string; players?: { id: string; name: string; avatar?: number }[] }
 export async function roomInfo(code: string): Promise<RoomInfo> {
-  try { const r = await api(`/api/rooms/${code}`); return r.ok ? ((await r.json()) as RoomInfo) : { ok: false }; } catch { return { ok: false }; }
+  try { const r = await api(`/api/rooms/${code}`); return r.ok ? ((await r.json()) as RoomInfo) : { ok: false, gone: r.status === 404 }; } catch { return { ok: false }; }
 }
 export async function roomExists(code: string): Promise<boolean> { return (await roomInfo(code)).ok; }
 

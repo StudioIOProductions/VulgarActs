@@ -21,11 +21,11 @@ export function ReportCard({ view, conn }: { view: PlayerView; conn: Connection 
 export function RemoveBox({ view, conn, pid, onDone }: { view: PlayerView; conn: Connection; pid: string | null; onDone: () => void }) {
   const p = view.players.find((x) => x.id === pid);
   if (!p) return null;
-  const go = (how: "remove" | "block") => { conn.action(how, { pid: p.id }); onDone(); };
+  const go = (how: "remove" | "block" | "makeHost") => { conn.action(how, { pid: p.id }); onDone(); };
   return (
     <div class="reportbox">
-      <b>Remove {p.name}?</b>
-      <div class="chips"><button type="button" onClick={() => go("remove")}>Remove</button><button type="button" onClick={() => go("block")}>Remove and block</button><button type="button" onClick={onDone}>Cancel</button></div>
+      <b>{p.name}</b>
+      <div class="chips"><button type="button" onClick={() => go("makeHost")}>Make host</button><button type="button" onClick={() => go("remove")}>Remove</button><button type="button" onClick={() => go("block")}>Remove and block</button><button type="button" onClick={onDone}>Cancel</button></div>
       <p class="small">Blocking keeps them from rejoining this room.</p>
     </div>
   );

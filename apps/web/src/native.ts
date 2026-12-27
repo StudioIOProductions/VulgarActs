@@ -15,7 +15,7 @@ export async function setAppToken(t: string): Promise<void> {
 }
 
 /** Address to put in links and QR codes; inside the apps `location` is only a local shell. */
-export const siteUrl = () => (isNative() ? "https://vulgaracts.com/" : location.origin + location.pathname);
+export const siteUrl = () => (isNative() ? "https://vulgaracts.com/" : location.origin + "/");
 
 /** Keep the screen on while a room is open. A phone that sleeps mid-game drops out of the room. */
 export function keepScreenOn(): () => void {

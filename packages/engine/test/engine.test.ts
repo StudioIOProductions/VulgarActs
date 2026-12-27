@@ -886,6 +886,37 @@ describe("reporting and blocking", () => {
   });
 });
 
+describe("rooms opened on a TV", () => {
+  it("belongs to the first signed-in player, whoever scanned first", () => {
+    let s = E.createGame("KXRT", "tv"); s.screen = "tv";
+    s = E.join(s, "p1", "Becca", ctx());
+    s = E.join(s, "p2", "Jordan", ctx(5), 1, undefined, "acct-j");
+    expect(s.host).toBe("p2");
+    expect(E.viewFor(s, "p1").isHost).toBe(false);
+    s = E.join(s, "p3", "Marco", ctx(6), 2, undefined, "acct-m"); // a second account doesn't take it
+    expect(s.host).toBe("p2");
+    // signing in from the lobby counts too, but not once hosting was handed over or the game is on
+    let t = E.join(E.createGame("KXRT", "tv"), "p1", "Becca", ctx()); t.screen = "tv"; t.host = "p1";
+    t = E.join(t, "p2", "Jordan", ctx());
+    expect(E.join(t, "p2", "Jordan", ctx(), 0, undefined, "acct-j").host).toBe("p2");
+    expect(E.join(E.makeHost(t, "p1"), "p2", "Jordan", ctx(), 0, undefined, "acct-j").host).toBe("p1");
+    expect(E.join({ ...t, phase: "round" }, "p2", "Jordan", ctx(), 0, undefined, "acct-j").host).toBe("p1");
+  });
+  it("has a host from the first phone on, keeps the TV able to run things, and moves on when the host leaves", () => {
+    let s = E.createGame("KXRT", "tv"); s.screen = "tv";
+    expect(E.runsGame(s, "tv")).toBe(true);
+    s = E.join(s, "p1", "Jordan", ctx()); s = E.join(s, "p2", "Sam", ctx(5));
+    expect(s.host).toBe("p1");
+    expect(E.viewFor(s, "p1").isHost && E.viewFor(s, "tv").isHost).toBe(true);
+    expect(E.viewFor(s, "p2").isHost).toBe(false);
+    expect(E.makeHost(s, "p2").host).toBe("p2");
+    s = E.removePlayer(s, "p1");
+    expect(s.host).toBe("p2");
+    s = E.removePlayer(s, "p2");
+    expect(E.join(s, "p3", "Riley", ctx()).host).toBe("p3");
+  });
+});
+
 describe("saved custom decks", () => {
   const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
   it("tidies names and cards", () => {

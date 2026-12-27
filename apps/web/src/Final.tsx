@@ -11,7 +11,7 @@ import { DECK_SUMMARIES } from "@vulgar-acts/decks";
  * Shown when nobody in the room owns the main deck. Every number is this room's own: repeats are main-deck
  * cards dealt or swapped in this game that this room had already been shown in an earlier one.
  */
-function Offer({ view, tv, customs }: { view: PlayerView; tv: boolean; customs: number }) {
+export function Offer({ view, tv, customs }: { view: PlayerView; tv: boolean; customs: number }) {
   const main = DECK_SUMMARIES.find((d) => d.id === "starter")!;
   const more = main.count - main.freeCount;
   const r = view.recap;

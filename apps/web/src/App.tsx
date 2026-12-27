@@ -4,7 +4,7 @@ import { keepScreenOn } from "./native";
 import { HOST_AWAY_MS, blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 import type { PlayerView } from "../../server/src/protocol";
 import { Wordmark, Avatar, Panel, AVATAR_COUNT } from "./ui";
-import { HostScreen } from "./HostScreen";
+import { HostScreen, OpenTv } from "./HostScreen";
 import { Lobby, PickPhase } from "./Lobby";
 import { PickScreen, LockedScreen } from "./Pick";
 import { TurnPhone, TurnEndPhone, RoundIntroPhone } from "./Turn";
@@ -18,9 +18,10 @@ import { Store } from "./Store";
 import { SavePage } from "./House";
 
 /** Routes: "" landing · "#play" join or host · "#KXRT" play on this phone · "#KXRT/screen" host screen (TV/laptop) */
-function route(): { kind: "landing" } | { kind: "play" } | { kind: "duo" } | { kind: "cards" } | { kind: "terms" } | { kind: "privacy" } | { kind: "account" } | { kind: "store" } | { kind: "save" } | { kind: "room"; code: string; screen: boolean } {
+function route(): { kind: "landing" } | { kind: "play" } | { kind: "duo" } | { kind: "cards" } | { kind: "terms" } | { kind: "privacy" } | { kind: "account" } | { kind: "store" } | { kind: "save" } | { kind: "tv" } | { kind: "room"; code: string; screen: boolean } {
   const h = location.hash.replace("#", "");
   if (h.toLowerCase() === "play") return { kind: "play" };
+  if (h.toLowerCase() === "tv") return { kind: "tv" };
   if (h.toLowerCase() === "duo") return { kind: "duo" };
   if (h.toLowerCase() === "cards") return { kind: "cards" };
   if (h.toLowerCase().startsWith("account")) return { kind: "account" };
@@ -42,6 +43,7 @@ export function App() {
   }, []);
   if (r.kind === "landing") return <Landing />;
   if (r.kind === "play") return <div class="stage"><div class="phone"><Home /></div></div>;
+  if (r.kind === "tv") return <OpenTv />;
   if (r.kind === "duo") return <div class="stage"><div class="phone"><Duo /></div></div>;
   if (r.kind === "cards") return <div class="stage"><div class="phone"><Browse /></div></div>;
   if (r.kind === "store") return <div class="stage"><div class="phone"><Store /></div></div>;
@@ -70,7 +72,7 @@ function Home() {
   };
   const host = async (screen: boolean) => {
     setBusy(true);
-    try { const c = await createRoom(myPid()); location.hash = screen ? `${c}/screen` : c; }
+    try { const c = await createRoom(myPid(), screen); location.hash = screen ? `${c}/screen` : c; }
     catch { setErr("Couldn't reach the server. Is it running?"); }
     setBusy(false);
   };
@@ -91,8 +93,8 @@ function Home() {
         <button class="primary" onClick={go} disabled={busy}>Join</button>
       </Panel>
       <Panel title="Host a room">
-        <p class="sub">Hosting on a TV or laptop? Use the host screen: it shows the code, the timer and the scores, and you join from your phone like everyone else.</p>
-        <button class="yellow" onClick={() => host(true)} disabled={busy}>Host screen on this device</button>
+        <p class="sub">Got a TV? Open <b>vulgaracts.com/tv</b> in its web browser. It shows the code, the clock and the scores, and you run the game from your phone. Sign in first so it knows you're the host.</p>
+        <button class="yellow" onClick={() => host(true)} disabled={busy}>Use this screen as the TV</button>
         <p class="sub">No big screen? Host from your phone. You play too.</p>
         <button onClick={() => host(false)} disabled={busy}>Host from this phone</button>
       </Panel>

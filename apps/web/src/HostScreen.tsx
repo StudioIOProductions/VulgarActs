@@ -1,30 +1,104 @@
 /**
- * The host screen: a TV or laptop that shows the room to everyone.
- * It never takes a seat. If this device created the room it has host powers
- * (settings, deal, start), operated with the mouse or trackpad.
+ * The TV. One 1920 x 1080 picture, scaled to fit whatever it's shown on: a TV's own browser, a laptop on a
+ * cable, or a spare phone turned sideways and mirrored. It never takes a seat and never shows a live card.
+ * Opened with vulgaracts.com/tv it makes its own room; the signed-in player runs the game from their phone, and this
+ * screen moves things along by itself, so nobody needs the remote.
+ *
+ * Layout uses grid gaps and margins, not flex gaps: older TV browsers ignore those.
  */
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Connection, myPid } from "./net";
+import { Connection, createRoom, myPid, roomInfo } from "./net";
 import type { PlayerView } from "../../server/src/protocol";
-import { Wordmark, Avatar, Panel } from "./ui";
-import { SettingsPanel, TeamsPanel } from "./Lobby";
-import { Scoreboard, useSecondsLeft, useBuzzShake, ROUND_NAMES } from "./Turn";
-import { FinalScreen } from "./Final";
-import { RemoveBox } from "./Moderation";
+import { Wordmark, Avatar } from "./ui";
+import { SettingsPanel } from "./Lobby";
+import { useSecondsLeft, useBuzzShake, ROUND_NAMES } from "./Turn";
+import { Offer } from "./Final";
 import { Qr } from "./Qr";
 import { keepScreenOn, siteUrl } from "./native";
-import { sfx, soundEnabled, setSound, unlock } from "./sound";
+import { sfx, setSound, unlock } from "./sound";
 
 const RULES = ["Say anything you like. Not a word that's on the card.", "Say exactly one word. Then act it out.", "No sound at all. Mime it."];
-const INTRO_SECONDS = 5;
-const SUMMARY_SECONDS = 6;
+const INTRO_SECONDS = 6;
+const SUMMARY_SECONDS = 8;
+const WINNER_SECONDS = 12;
+/** While nobody has joined yet. */
+const EMPTY = [
+  "Nobody yet. Even the TV is embarrassed.",
+  "Last one in goes first.",
+  "Your dignity has about four minutes left.",
+  "Come on in. Leave your reputation at the door.",
+  "It's only awkward if you make eye contact.",
+];
+type P = PlayerView["players"][number];
+
+/** Scale the 1920 x 1080 stage to the window and centre it. */
+function Stage({ children, burst = "" }: { children: ComponentChildren; burst?: string }) {
+  const fit = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 1920, h / 1080); return { k, x: (w - 1920 * k) / 2, y: (h - 1080 * k) / 2, tall: h > w * 1.1 }; };
+  const [f, setF] = useState(fit);
+  useEffect(() => { const r = () => setF(fit()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  return (
+    <div class={"t-back " + burst} onClick={unlock}>
+      <div class="t-stage" style={{ transform: `translate(${f.x}px, ${f.y}px) scale(${f.k})` }}>{children}</div>
+      {f.tall && <div class="t-turn">Turn this screen sideways</div>}
+    </div>
+  );
+}
+
+/** vulgaracts.com/tv: make a room and show it. */
+export function OpenTv() {
+  const [err, setErr] = useState(false);
+  const go = () => { setErr(false); createRoom(myPid(), true).then((c) => location.replace("#" + c + "/screen")).catch(() => setErr(true)); };
+  useEffect(go, []);
+  return <Stage><div class="t-center"><Wordmark /><div class="t-h2 t-white">{err ? "Can't reach the game" : "Opening a room…"}</div>{err && <button class="t-btn red" onClick={go}>Try again</button>}</div></Stage>;
+}
+
+/** One character with a name tag. */
+function Guy({ p, size, font = 26, tone = "", note }: { p: P; size: number; font?: number; tone?: string; note?: string }) {
+  return (
+    <div class={"t-guy " + tone + (p.connected ? "" : " away")}>
+      <Avatar n={p.avatar} size={size} />
+      <span class="t-name" style={{ fontSize: font }}>{p.name}{note ? ` ${note}` : ""}</span>
+    </div>
+  );
+}
+
+/** A row of characters, or two rows once there are too many to read across a room. */
+function Crew({ people, width, big = 160, tone, note }: { people: P[]; width: number; big?: number; tone?: (p: P) => string; note?: (p: P) => string }) {
+  const rows = people.length > 6 ? 2 : 1;
+  const per = Math.max(1, Math.ceil(people.length / rows));
+  const cell = Math.min(width / per, big * 1.45);
+  const size = Math.min(rows === 2 ? big * 0.55 : big, cell - 14);
+  return (
+    <div class="t-crew" style={{ gridTemplateColumns: `repeat(${per}, ${Math.floor(cell)}px)` }}>
+      {people.map((p) => <Guy key={p.id} p={p} size={size} font={rows === 2 || per > 4 ? 24 : 28} tone={tone?.(p)} note={note?.(p)} />)}
+    </div>
+  );
+}
+
+/** Along the bottom during play: both teams and their people, or everyone's points in a free-for-all. */
+function Teams({ view, tone, note }: { view: PlayerView; tone?: (p: P) => string; note?: (p: P) => string }) {
+  if (!view.teams) {
+    const ranked = [...view.players].sort((a, b) => (view.pts[b.id] ?? 0) - (view.pts[a.id] ?? 0));
+    return <div class="t-teams one"><div class="t-team paper"><Crew people={ranked} width={1740} big={190} tone={tone} note={(p) => note?.(p) ?? String(view.pts[p.id] ?? 0)} /></div></div>;
+  }
+  return (
+    <div class="t-teams">
+      {view.teams.map((t, i) => (
+        <div key={i} class={"t-team " + (i ? "y" : "r")}>
+          <div class="t-teamhead"><span>{t.name}</span><b>{t.pts}</b></div>
+          <Crew people={t.members.flatMap((id) => view.players.filter((p) => p.id === id))} width={810} tone={tone} note={note} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function HostScreen({ code }: { code: string }) {
   const [conn] = useState(() => new Connection(code, myPid(), "", 0, true));
   const [view, setView] = useState<PlayerView | null>(null);
   const [status, setStatus] = useState(conn.status);
-  const [sound, setSoundState] = useState(soundEnabled());
-  const [ask, setAsk] = useState<string | null>(null);
+  const [sound, setSoundState] = useState(false); // needs a press each time the page opens, whatever was saved
   useEffect(() => keepScreenOn(), []);
   useEffect(() => {
     const off = conn.on((m) => {
@@ -32,188 +106,214 @@ export function HostScreen({ code }: { code: string }) {
       if (m.t === "error" && m.code === "reconnecting") setStatus("reconnecting");
       if (m.t === "buzz") sfx.buzz();
     });
+    // Left on overnight, the room is gone: start a fresh one instead of reconnecting forever.
+    roomInfo(code).then((r) => { if (r.gone) location.replace("#tv"); });
     return () => { off(); conn.close(); };
   }, [conn]);
   useSoundCues(view);
-  const joinUrl = `${siteUrl()}#${code}`;
-  const toggleSound = () => { const on = !sound; setSound(on); setSoundState(on); if (on) sfx.got(); };
+  const toggleSound = () => { const on = !sound; setSound(on); setSoundState(on); if (on) sfx.cheer(); };
+  if (!view) return <Stage><div class="t-center"><Wordmark /><div class="t-h2 t-white">{status === "reconnecting" ? "Reconnecting…" : "Opening the room…"}</div></div></Stage>;
 
-  if (!view) return <div class="stage tv"><div class="wide"><Wordmark /><Panel><p>{status === "reconnecting" ? "Reconnecting…" : "Opening the room…"}</p></Panel></div></div>;
-
-  return (
-    <div class="stage tv" onClick={unlock}>
-      <div class="wide">
-        <div class="row between">
-          <Wordmark />
-          <div class="row">
-            <button class="pillbtn" onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Sound off"}</button>
-            <span class={"pill" + (status === "open" ? "" : " warn")}>{status === "open" ? `Room ${code}` : "Reconnecting…"}</span>
-          </div>
-        </div>
-
-        {view.isHost && <RemoveBox view={view} conn={conn} pid={ask} onDone={() => setAsk(null)} />}
-        {view.phase === "lobby" && (
-          <div class="cols">
-            <div class="col">
-              <Panel cls="joinpanel">
-                <div class="joinrow">
-                  <Qr text={joinUrl} size={240} />
-                  <div class="joininfo">
-                    <p class="tag ink">Scan, or go to</p>
-                    <div class="linkbox">{joinUrl.replace(/^https?:\/\//, "")}</div>
-                    <p class="tag ink">Room code</p>
-                    <div class="code big">{code}</div>
-                  </div>
-                </div>
-              </Panel>
-              <Panel title={`${view.players.length} in the room`}>
-                <div class="chips big">
-                  {view.players.length === 0 && <span class="sub">Waiting for players…</span>}
-                  {view.players.map((p) => <span key={p.id} class={"chip av pop" + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name}{p.connected ? "" : " · away"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setAsk(p.id)}>×</button>}</span>)}
-                </div>
-              </Panel>
-            </div>
-            {view.isHost && (
-              <div class="col">
-                <SettingsPanel view={view} conn={conn} />
-                <button class="primary" disabled={view.players.length < (view.settings.mode === "ffa" ? 3 : 4)} onClick={() => conn.action("deal")}>Deal the cards</button>
-                <p class="small">Need {view.settings.mode === "ffa" ? 3 : 4}+ players. Bowl will hold {view.players.length * view.settings.cardsPerPlayer} cards.</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {view.phase === "pick" && (
-          <div class="cols">
-            <div class="col">
-              <Panel title="Building the bowl">
-                <p class="sub">Everyone picks {view.settings.cardsPerPlayer} cards on their phone, or writes their own.</p>
-                <div class="chips big">
-                  {view.players.map((p) => <span key={p.id} class={"chip av" + (p.locked ? " ok" : "") + (p.connected ? "" : " off")}><Avatar n={p.avatar} size={28} />{p.name} {p.locked ? "✓" : "…"}{view.isHost && <button class="x" aria-label={`Remove ${p.name}`} onClick={() => setAsk(p.id)}>×</button>}</span>)}
-                </div>
-                <div class="bowlbar"><div class="fill" style={{ width: `${(100 * view.players.filter((p) => p.locked).length) / Math.max(1, view.players.length)}%` }} /></div>
-                <p><b>{view.players.filter((p) => p.locked).length} of {view.players.length}</b> locked in</p>
-              </Panel>
-              {view.isHost && (
-                <>
-                  <button class="primary" disabled={!view.players.every((p) => p.locked)} onClick={() => conn.action("start")}>Start the game</button>
-                  <button onClick={() => conn.action("start", { force: true })}>Start with who's ready</button>
-                </>
-              )}
-            </div>
-            <div class="col">{view.teams && <TeamsPanel view={view} conn={conn} />}</div>
-          </div>
-        )}
-
-        {view.phase === "round" && <RoundIntroTV view={view} conn={conn} />}
-        {view.phase === "turn" && <TurnTV view={view} conn={conn} />}
-        {view.phase === "turnend" && <TurnEndTV view={view} conn={conn} />}
-        {view.phase === "final" && <FinalScreen view={view} conn={conn} tv />}
+  const top = (label: string) => (
+    <div class="t-top">
+      <Wordmark />
+      <div class="t-pills">
+        <button class="t-pill" onClick={toggleSound} aria-pressed={sound}>{sound ? "Sound on" : "Turn on sound"}</button>
+        <span class={"t-pill" + (status === "open" ? "" : " warn")}>{status === "open" ? label : "Reconnecting…"}</span>
       </div>
     </div>
   );
+  const p = { view, conn, top };
+  switch (view.phase) {
+    case "lobby": return <LobbyTV {...p} code={code} />;
+    case "pick": return <PickTV {...p} />;
+    case "round": return <RoundTV key={view.round} {...p} />;
+    case "turn": return <TurnTV {...p} />;
+    case "turnend": return <TurnEndTV {...p} />;
+    default: return <FinalTV {...p} />;
+  }
+}
+
+type Props = { view: PlayerView; conn: Connection; top: (label: string) => ComponentChildren };
+
+function LobbyTV({ view, conn, top, code }: Props & { code: string }) {
+  const [settings, setSettings] = useState(false);
+  const min = view.settings.mode === "ffa" ? 3 : 4;
+  const n = view.players.length;
+  const url = siteUrl();
+  const [joke] = useState(() => EMPTY[Math.floor(Math.random() * EMPTY.length)]);
+  return (
+    <Stage>
+      {top(n ? `${n} in the room` : "Waiting for players")}
+      <div class="t-join">
+        <div class="t-qr"><Qr text={`${url}#${code}`} size={520} /></div>
+        <div class="t-codebox"><div class="t-h2 t-white">Scan it, or go to {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</div><div class="t-code">{code}</div></div>
+      </div>
+      <div class="t-lobbyrow">
+        {n ? <Crew people={view.players} width={1110} big={150} note={(p) => (p.name === view.hostName ? "★" : "")} /> : <div class="t-h3 t-white">{joke}</div>}
+        <div class="t-actions">
+          <button class="t-btn" onClick={() => setSettings(true)}>Settings</button>
+          <button class="t-btn red" disabled={n < min} onClick={() => conn.action("deal")}>{n < min ? `Need ${min - n} more` : "Deal the cards"}</button>
+        </div>
+      </div>
+      {settings && <div class="t-modal"><div class="t-modalbox tv"><SettingsPanel view={view} conn={conn} /><button class="primary" onClick={() => setSettings(false)}>Done</button></div></div>}
+    </Stage>
+  );
+}
+
+function PickTV({ view, conn, top }: Props) {
+  const done = view.players.filter((p) => p.locked).length, all = view.players.length;
+  const tone = (p: P) => (p.locked ? "ok" : "wait");
+  return (
+    <Stage>
+      {top("Building the bowl")}
+      <div class="t-main t-split">
+        <div><div class="t-h1">Pick {view.settings.cardsPerPlayer} cards</div><div class="t-h3 t-mute">On your phone. Or write your own about someone in this room.</div></div>
+        <div class="t-lock"><div class="t-big">{done}/{all}</div>
+          <button class="t-btn red" disabled={done < all} onClick={() => conn.action("start")}>{done < all ? "Locked in" : "Start the game"}</button></div>
+      </div>
+      <Teams view={view} tone={tone} note={(p) => (p.locked ? "✓" : "…")} />
+    </Stage>
+  );
+}
+
+function RoundTV({ view, conn, top }: Props) {
+  const left = useCountdown(INTRO_SECONDS, view.round);
+  useEffect(() => { if (left === 0 && view.isHost) conn.action("announce"); }, [left]);
+  return (
+    <Stage burst="cyan">
+      {top(`${view.poolSize} cards in the bowl`)}
+      <div class="t-center">
+        <div class="t-tag">Round {view.round + 1} of {view.settings.rounds}</div>
+        <div class="t-shout">{ROUND_NAMES[view.round]}</div>
+        <div class="t-rule">{RULES[view.round]}</div>
+        <div class="t-count">{Math.max(0, left)}</div>
+      </div>
+    </Stage>
+  );
+}
+
+function TurnTV({ view, conn, top }: Props) {
+  const t = view.turn!;
+  const giver = view.players.find((p) => p.id === t.giver);
+  const secs = useSecondsLeft(view, conn);
+  useBuzzShake(conn, ".t-main");
+  const lastTick = useRef(-1);
+  useEffect(() => { if (t.status === "live" && secs <= 10 && secs > 0 && secs !== lastTick.current) { lastTick.current = secs; sfx.tick(); } }, [secs, t.status]);
+  const gone = giver && !giver.connected;
+  const guess = t.team !== null && view.teams ? `${view.teams[t.team].name}, guess!` : "Everyone, guess!";
+  return (
+    <Stage>
+      {top(`Round ${view.round + 1} · ${ROUND_NAMES[view.round]}`)}
+      <div class="t-main t-turnbox">
+        <Avatar n={giver?.avatar ?? 0} size={310} />
+        <div class="t-who">
+          <div class="t-h3 t-mute">{t.status === "ready" ? "Up next" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : "Giving clues"}</div>
+          <div class="t-giver" style={{ fontSize: (giver?.name.length ?? 0) > 9 ? 100 : 150 }}>{giver?.name}</div>
+          {gone ? <div class="t-chip ink">Phone dropped out. {t.status === "ready" ? "Waiting…" : "No time is lost."}</div>
+            : <div class={"t-chip " + (t.team === null ? "ink" : t.team ? "y" : "r")}>{t.status === "ready" ? "Tap Ready on your phone" : guess}</div>}
+          {t.status !== "ready" && <div class="t-stats">Got {t.gotCount} · {view.poolSize} left · {t.skipsLeft} skip{t.skipsLeft === 1 ? "" : "s"}</div>}
+        </div>
+        <div class={"t-clock" + (t.status === "paused" ? " dim" : "") + (t.status === "live" && secs <= 10 ? " hot" : "")}>{t.status === "ready" ? view.settings.timerSec : secs}</div>
+      </div>
+      <Teams view={view} tone={(p) => (p.id === t.giver ? "up" : "")} />
+    </Stage>
+  );
+}
+
+function TurnEndTV({ view, conn, top }: Props) {
+  const t = view.turn!;
+  const giver = view.players.find((p) => p.id === t.giver);
+  const over = view.poolSize === 0;
+  const left = useCountdown(SUMMARY_SECONDS, t.giver + t.gotCount);
+  // Only the hand-off to the next giver runs itself; the end of a round waits for someone to press the button.
+  useEffect(() => { if (left === 0 && !over && view.isHost) conn.action("continue"); }, [left]);
+  const last = view.round + 1 >= view.settings.rounds;
+  return (
+    <Stage>
+      {top(`Round ${view.round + 1} · ${ROUND_NAMES[view.round]}`)}
+      <div class="t-main t-sum">
+        <div class="t-sumhead"><Avatar n={giver?.avatar ?? 0} size={170} />
+          <div><div class="t-h3 t-mute">{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</div><div class="t-h1">{giver?.name} got {t.gotCount}</div>{t.bonus > 0 && <div class="t-h3">+{t.bonus} giver bonus</div>}</div>
+          <button class="t-btn red" onClick={() => conn.action("continue")}>{over ? (last ? "Final scores" : "Next round") : `Next${left > 0 ? ` (${left})` : ""}`}</button>
+        </div>
+        <div class="t-got">{t.got.slice(0, 9).map((c, i) => <span key={i}>{c.text}</span>)}{t.got.length > 9 && <span>+{t.got.length - 9} more</span>}{!t.got.length && <span>Nothing this time. Brutal.</span>}</div>
+      </div>
+      <Teams view={view} />
+    </Stage>
+  );
+}
+
+function FinalTV({ view, conn, top }: Props) {
+  const a = view.awards!;
+  const left = useCountdown(WINNER_SECONDS, 0);
+  const again = <button class="t-btn" onClick={() => conn.action("playAgain")}>Play again</button>;
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "";
+  const best = Math.max(0, ...Object.values(view.pts));
+  const wt = view.teams ? view.teams.findIndex((t) => t.name === a.winner) : -1;
+  const winners = view.teams ? view.players.filter((p) => view.teams![wt]?.members.includes(p.id)) : view.players.filter((p) => p.locked && view.pts[p.id] === best);
+  const burst = wt === 0 ? "red" : wt === 1 ? "yellow" : "cyan";
+
+  if (a.tie && view.teams) return (
+    <Stage burst="cyan">{top("Game over")}
+      <div class="t-center"><div class="t-shout">It's a tie!</div><div class="t-rule">Sudden death: one card, no sound, each team's best giver. First to get it wins.</div>
+        <div class="t-actions">{view.teams.map((t, i) => <button key={i} class={"t-btn " + (i ? "yellow" : "red")} onClick={() => conn.action("suddenDeath", { team: i })}>{t.name} got it</button>)}</div></div>
+      <Teams view={view} />
+    </Stage>
+  );
+  const headline = !view.teams && winners.length > 1 ? "It's a draw!" : `${a.winner} win${view.teams && /s$/i.test(a.winner) ? "" : "s"}!`;
+  if (left > 0) return (
+    <Stage burst={burst}>{top("Game over")}
+      <div class="t-shout" style={{ fontSize: headline.length > 16 ? 160 : 240 }}>{headline}</div>
+      <div class="t-winners"><Crew people={winners} width={1700} big={winners.length > 4 ? 250 : 340} /></div>
+      <div class="t-winrow">
+        <div class="t-score">{view.teams ? `${view.teams[wt].pts} to ${view.teams[1 - wt].pts}` : `${best} points`}</div>
+        {view.teams && <div class={"t-losers " + (wt ? "r" : "y")}><span>{view.teams[1 - wt].name}</span><Crew people={view.players.filter((p) => view.teams![1 - wt].members.includes(p.id)).slice(0, 6)} width={560} big={80} /></div>}
+      </div>
+    </Stage>
+  );
+  return (
+    <Stage>{top("Game over")}
+      <div class="t-recap">
+        <div class="t-main"><div class="t-h2">{headline}</div>
+          <div class="t-list">
+            {a.bestGiver && <div><span>Best clue giver</span><b>{name(a.bestGiver.id)} · {a.bestGiver.count}</b></div>}
+            {a.mostSkipped && a.mostSkipped.skips > 0 && <div><span>Most skipped card</span><b>{a.mostSkipped.text}</b></div>}
+            {a.hardestCustom && <div><span>Hardest inside joke</span><b>{a.hardestCustom.text}</b></div>}
+          </div>
+          {!view.access.starterFull && <Offer view={view} tv customs={a.customs.length} />}
+          <div class="t-actions">{again}</div>
+        </div>
+        {a.customs.length > 0 && <div class="t-main"><div class="t-h2">Who wrote what</div>
+          <div class="t-list">{a.customs.slice(0, 10).map((c, i) => <div key={i}><span>{c.text}</span><b><Avatar n={view.players.find((p) => p.id === c.by)?.avatar ?? 0} size={48} /> {name(c.by)}</b></div>)}</div>
+          <div class="t-h3 t-mute">{a.customs.length > 10 ? `+${a.customs.length - 10} more. ` : ""}Save tonight's custom cards from your phone.</div></div>}
+      </div>
+    </Stage>
+  );
+}
+
+/** Counts down once a second and restarts when `key` changes. */
+function useCountdown(from: number, key: unknown): number {
+  const [left, setLeft] = useState(from);
+  useEffect(() => { setLeft(from); const id = setInterval(() => setLeft((x) => (x > 0 ? x - 1 : 0)), 1000); return () => clearInterval(id); }, [key]);
+  return left;
 }
 
 /** Play the right sound when the phase or the clock changes. */
 function useSoundCues(view: PlayerView | null) {
-  const prev = useRef<{ phase: string; got: number; round: number } | null>(null);
+  const prev = useRef<{ phase: string; got: number; round: number; n: number } | null>(null);
   useEffect(() => {
     if (!view) return;
     const p = prev.current;
     const t = view.turn;
     if (p) {
+      if (view.phase === "lobby" && view.players.length > p.n) sfx.got();
       if (view.phase === "turn" && t?.status === "ready" && p.phase !== "turn") sfx.youreUp();
       if (view.phase === "turnend" && p.phase === "turn") sfx.buzzer();
       if (view.phase === "round" && view.round > p.round) sfx.cheer();
       if (view.phase === "final" && p.phase !== "final") sfx.cheer();
       if (view.phase === "turn" && t && t.gotCount > p.got) sfx.got();
     }
-    prev.current = { phase: view.phase, got: t?.gotCount ?? 0, round: view.round };
+    prev.current = { phase: view.phase, got: t?.gotCount ?? 0, round: view.round, n: view.players.length };
   }, [view]);
-}
-
-function RoundIntroTV({ view, conn }: { view: PlayerView; conn: Connection }) {
-  const [left, setLeft] = useState(INTRO_SECONDS);
-  useEffect(() => {
-    setLeft(INTRO_SECONDS);
-    const id = setInterval(() => setLeft((x) => x - 1), 1000);
-    return () => clearInterval(id);
-  }, [view.round]);
-  useEffect(() => { if (left <= 0 && view.isHost) conn.action("announce"); }, [left]);
-  return (
-    <div class="cols">
-      <div class="col">
-        <div class="alert tvalert">
-          <p class="tag ink">Round {view.round + 1} of {view.settings.rounds}</p>
-          <h1 class="huge">{ROUND_NAMES[view.round]}</h1>
-          <p class="rule">{RULES[view.round]}</p>
-          <p class="sub">{view.poolSize} cards in the bowl</p>
-          <div class="countdown">{Math.max(0, left)}</div>
-        </div>
-        {view.isHost && <button class="primary" onClick={() => conn.action("announce")}>Who's up?</button>}
-      </div>
-      <div class="col"><Scoreboard view={view} /></div>
-    </div>
-  );
-}
-
-function TurnTV({ view, conn }: { view: PlayerView; conn: Connection }) {
-  const t = view.turn!;
-  const giver = view.players.find((p) => p.id === t.giver);
-  const secs = useSecondsLeft(view, conn);
-  useBuzzShake(conn, ".tvbox");
-  const lastTick = useRef(-1);
-  useEffect(() => { if (t.status === "live" && secs <= 10 && secs > 0 && secs !== lastTick.current) { lastTick.current = secs; sfx.tick(); } }, [secs, t.status]);
-  const who = t.team !== null && view.teams ? `${view.teams[t.team].name} guesses` : "Everyone guesses";
-  return (
-    <div class="cols">
-      <div class="col">
-        <div class={"alert tvalert tvbox" + (t.status === "paused" ? " pausedbox" : "")}>
-          <p class="tag ink">{t.status === "ready" ? "Up next" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : "Giving clues"}</p>
-          <h1 class="huge"><Avatar n={giver?.avatar ?? 0} size={56} /> {giver?.name}</h1>
-          <p class="rule">{who} · Round {view.round + 1}: {ROUND_NAMES[view.round]}</p>
-          {t.status === "ready"
-            ? <p class="sub">{giver?.connected ? `Waiting for ${giver.name} to tap Ready…` : `${giver?.name}'s phone dropped out. Waiting for them to come back…`}</p>
-            : <div class={"timer tvtimer" + (secs <= 10 && t.status === "live" ? " hot" : "")}>{secs}</div>}
-          {t.status === "paused" && t.pausedBy === "away" && <p class="sub">{giver?.connected ? `${giver.name} is back and can resume.` : `${giver?.name}'s phone dropped out. No time is lost.`}</p>}
-          {t.status !== "ready" && <p class="sub">{view.poolSize} left in the bowl · got {t.gotCount} · skips used {t.skips}</p>}
-        </div>
-        {view.isHost && t.status === "ready" && <button onClick={() => conn.action("skipGiver")}>{giver?.name} isn't here, skip to next giver</button>}
-        {view.isHost && t.status !== "ready" && (
-          <div class="row">
-            {t.status === "paused" ? <button onClick={() => conn.action("resume")}>Resume</button> : <button onClick={() => conn.action("pause")}>Pause</button>}
-            <button onClick={() => conn.action("endTurn")}>End this turn now</button>
-          </div>
-        )}
-      </div>
-      <div class="col"><Scoreboard view={view} /></div>
-    </div>
-  );
-}
-
-function TurnEndTV({ view, conn }: { view: PlayerView; conn: Connection }) {
-  const t = view.turn!;
-  const giver = view.players.find((p) => p.id === t.giver);
-  const over = view.poolSize === 0;
-  const [left, setLeft] = useState(SUMMARY_SECONDS);
-  useEffect(() => {
-    setLeft(SUMMARY_SECONDS);
-    const id = setInterval(() => setLeft((x) => x - 1), 1000);
-    return () => clearInterval(id);
-  }, [t.giver, t.gotCount]);
-  // Only the hand-off to the next giver auto-advances; round ends and the final wait for the host.
-  useEffect(() => { if (left <= 0 && !over && view.isHost) conn.action("continue"); }, [left]);
-  return (
-    <div class="cols">
-      <div class="col">
-        <Panel>
-          <h2>{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</h2>
-          <p class="whogot"><Avatar n={giver?.avatar ?? 0} size={64} /><span>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</span></p>
-          <div class="list">{t.got.map((c, i) => <div key={i}><span>{c.text}</span><span>✓</span></div>)}{t.got.length === 0 && <p class="sub">Nothing this time. Brutal.</p>}</div>
-        </Panel>
-        {view.isHost && <button class="primary" onClick={() => conn.action("continue")}>{over ? (view.round + 1 < view.settings.rounds ? "Next round" : "Final scores") : `Next giver${left > 0 ? ` (${left})` : ""}`}</button>}
-      </div>
-      <div class="col"><Scoreboard view={view} /></div>
-    </div>
-  );
 }

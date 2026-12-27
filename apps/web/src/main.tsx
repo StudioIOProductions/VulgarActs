@@ -7,6 +7,9 @@ import { initNative, isNative } from "./native";
 import { roomToReturnTo } from "./net";
 import { App } from "./App";
 
+// vulgaracts.com/tv is the address to type on a TV.
+if (/^\/tv\/?$/i.test(location.pathname)) history.replaceState(null, "", "/" + (location.hash || "#tv"));
+
 const start = () => render(<App />, document.getElementById("app")!);
 // In the apps, load the saved sign-in before drawing anything, and reopen on the game you were in.
 if (isNative()) initNative().catch(() => {}).then(async () => {

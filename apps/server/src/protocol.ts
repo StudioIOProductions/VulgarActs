@@ -15,6 +15,7 @@ export type ClientMsg =
   | { t: "ping" };
 
 export type ActionName =
+  | "makeHost"      // host: { pid }
   | "report"        // { index }: end screen; a card a player wrote is hidden and logged
   | "block"         // host: { pid } remove and keep out
   | "takeHost"      // a signed-in player, once the host has been gone a minute

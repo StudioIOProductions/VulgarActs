@@ -150,3 +150,6 @@ A custom card reported from the end screen is hidden in that room and saved for 
 Admin calls, all with the `x-admin-key` header:
 - `GET /api/admin/reports` lists the last 100.
 - `POST /api/admin/block` with `{"account":"<account id or email>"}` signs an account out for good; add `"blocked":false` to undo.
+
+## The TV
+`vulgaracts.com/tv` opens a room on any screen with a web browser. The signed-in player hosts from their phone. The build targets Chrome 69 and Safari 14 so older smart TVs can run it.
