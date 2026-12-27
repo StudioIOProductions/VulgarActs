@@ -259,7 +259,6 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;line-height:1.4}ul.plain li{m
 .showcase .deck-box{animation:pop .25s ease-out}
 @keyframes pop{from{transform:rotate(-2deg) scale(.96);opacity:.5}to{transform:rotate(-2deg) scale(1);opacity:1}}
 
-.panel.saveprompt{background:var(--yellow)}.panel.saveprompt .sub{color:var(--ink)}
 .ticks{display:flex;flex-direction:column}
 .tick{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px dotted var(--ink);font-size:16px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer}
 .tick input{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--red)}.tick span{min-width:0;overflow-wrap:anywhere}
