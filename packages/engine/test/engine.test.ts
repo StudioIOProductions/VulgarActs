@@ -613,7 +613,7 @@ describe("player views", () => {
     s = { ...s, pool: [idx, ...s.pool.filter((i) => i !== idx)] };
     s = E.announceTurn(s); s = E.startTurn(s, s.turn!.giver, ctx());
     const v = E.viewFor(s, s.turn!.giver);
-    expect(v.turn!.card).toEqual({ text: "Inside joke", custom: true, by: "p1", deck: null, report: idx });
+    expect(v.turn!.card).toEqual({ text: "Inside joke", custom: true, by: "p1", deck: null });
   });
   it("everyone sees the timer, score, skips left and cards remaining", () => {
     const s = live();
@@ -854,39 +854,18 @@ describe("what players may write", () => {
 });
 
 describe("reporting and blocking", () => {
-  const start = () => {
+  it("lets anyone report a card a player wrote from the end screen, and nothing else", () => {
     let s = E.deal(lobby(4), CARDS, GROUPS, ctx());
     for (const p of E.playerList(s)) s = E.lockPicks(s, p.id, [{ custom: "card by " + p.name }, { hand: 0 }, { hand: 1 }]);
-    s = E.announceTurn(E.startGame(s, ctx()));
-    s = E.startTurn(s, s.turn!.giver, ctx());
-    // put a custom card on screen
-    const c = s.bowl.findIndex((b) => b.custom);
-    s.pool = [c, ...s.pool.filter((i) => i !== c)]; s.turn!.cur = c; s.turn!.seen = [c];
-    return { s, c };
-  };
-  it("pulls the card from this round, later rounds and the end screen, and tells only the host whose it was", () => {
-    const { s, c } = start();
-    const g = s.turn!.giver, other = Object.keys(s.players).find((p) => p !== g)!;
-    expect(() => E.reportCard(s, other, c, ctx())).toThrow("not_allowed"); // hasn't been shown it
-    let r = E.reportCard(s, g, c, ctx());
-    expect(r.turn!.cur).not.toBe(c);
-    expect(r.pool).not.toContain(c);
-    expect(E.viewFor(r, "p1").reported).toEqual([s.bowl[c].by]);
-    expect(E.viewFor(r, "p2").reported).toEqual([]);
-    r = { ...r, pool: [], phase: "turnend" };
-    r = E.continueGame(r, ctx());
-    expect(r.phase).toBe("round");
-    expect(r.pool).not.toContain(c);
-    expect(JSON.stringify(E.awards({ ...r, phase: "final" }))).not.toContain(s.bowl[c].text);
-  });
-  it("only covers cards players wrote, and only three each", () => {
-    const { s } = start();
+    s = E.startGame(s, ctx());
+    const i = s.bowl.findIndex((b) => b.custom);
+    expect(() => E.reportCard(s, "p2", i)).toThrow(); // not mid-game
+    expect(E.viewFor(s, "p2").reportable).toEqual([]);
     const f = { ...s, phase: "final" as const };
-    expect(() => E.reportCard(f, "p2", f.bowl.findIndex((b) => !b.custom), ctx())).toThrow("not_allowed");
-    let r: GameState = f;
-    const mine = f.bowl.flatMap((b, i) => (b.custom ? [i] : []));
-    for (const i of mine.slice(0, 3)) r = E.reportCard(r, "p2", i, ctx());
-    expect(() => E.reportCard(r, "p2", mine[3], ctx())).toThrow("too_many_reports");
+    expect(E.viewFor(f, "p2").reportable.length).toBe(4);
+    expect(() => E.reportCard(f, "p2", f.bowl.findIndex((b) => !b.custom))).toThrow("not_allowed");
+    const r = E.reportCard(f, "p2", i);
+    expect(JSON.stringify(E.viewFor(r, "p3"))).not.toContain(f.bowl[i].text);
   });
   it("keeps a blocked player out by device and by account; a removed one can come back", () => {
     let s = E.join(lobby(4), "p4", "Morgan", ctx(), 0, undefined, "a4");

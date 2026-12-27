@@ -230,7 +230,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     }
     // Reported custom cards, newest first, and the switch that shuts an account out of the service.
     if (url.pathname === "/api/admin/reports" && req.method === "GET") {
-      const rows = await env.DB.prepare("SELECT text, reason, author_name, author_account, created_at FROM reports ORDER BY created_at DESC LIMIT 100").all<{ created_at: number }>();
+      const rows = await env.DB.prepare("SELECT text, author_name, author_account, created_at FROM reports ORDER BY created_at DESC LIMIT 100").all<{ created_at: number }>();
       return json(rows.results.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })));
     }
     if (url.pathname === "/api/admin/block" && req.method === "POST") {

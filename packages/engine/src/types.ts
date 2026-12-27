@@ -80,7 +80,7 @@ export interface BowlCard {
   deck: string | null;
   skips: number;
   buzzes: number;
-  pulled?: boolean; // reported: out of the game and never shown again
+  pulled?: boolean; // reported from the end screen
 }
 
 export interface Team {
@@ -125,8 +125,6 @@ export interface GameState {
   seenBefore?: string[];
   /** How many cards of each theme this game should have in hands at once. */
   themeCap?: Record<string, number>;
-  /** Custom cards reported this game; `author` wrote it (or brought the saved deck it came from). */
-  reports?: { reporter: string; author: string | null }[];
   /** People the host blocked from this room. */
   blocked?: { pid: string; acct?: string }[];
   /** Which game this is for the room, from 1. */

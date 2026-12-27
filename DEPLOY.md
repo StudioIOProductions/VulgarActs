@@ -145,7 +145,7 @@ So Claude's pushes go live without you running anything:
 Run `npm run db:migrate` from `apps/server` before `npm run deploy`. Without it, saving custom cards fails.
 
 ## Reported cards (migration 0005)
-A reported custom card leaves the game at once and is saved for 90 days. To get each one by email, from `apps/server`:
+A custom card reported from the end screen is hidden in that room and saved for 90 days. To get each one by email, from `apps/server`:
 `npx wrangler secret put REPORT_TO` and type the address (uses the same Resend key as sign-in).
 Admin calls, all with the `x-admin-key` header:
 - `GET /api/admin/reports` lists the last 100.

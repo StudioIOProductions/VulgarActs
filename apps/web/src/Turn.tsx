@@ -8,7 +8,6 @@ import { haptic } from "./native";
 import type { PlayerView } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Panel, deckClass } from "./ui";
-import { Report, ReportedNotice } from "./Moderation";
 
 export const ROUND_NAMES = ["Say Anything", "One Word", "Act Only"];
 
@@ -126,7 +125,6 @@ function GiverLive({ view, conn, secs }: { view: PlayerView; conn: Connection; s
       <div class={"bigcard shakeable" + (card?.custom ? " custom" : "") + deckClass(card?.deck) + (paused ? " paused" : "")} data-by={card?.by ? view.players.find((p) => p.id === card.by)?.name : ""}>
         {paused ? (t.pausedBy === "away" ? "You dropped out, so we stopped the clock" : "Paused") : card?.text}
       </div>
-      {card && !paused && <Report key={"r" + card.report} index={card.report} conn={conn} />}
       <div class="strip white"><span>Round {view.round + 1}: {ROUND_NAMES[view.round]}</span><span>Skips <span class="pips">{Array.from({ length: view.settings.skipsPerTurn }, (_, i) => <i key={i} class={i < t.skips ? "used" : ""} />)}</span></span></div>
       <div class="row">
         <button onClick={() => conn.action("skip")} disabled={t.skipsLeft === 0 || paused}>Skip</button>
@@ -149,10 +147,9 @@ export function TurnEndPhone({ view, conn }: { view: PlayerView; conn: Connectio
       <Panel>
         <h2>{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</h2>
         <p>{giver?.name} got <b>{t.gotCount}</b> through{t.bonus ? ` and earns a ${t.bonus}-point giver bonus` : ""}. {t.skips} skip{t.skips === 1 ? "" : "s"} used.</p>
-        <div class="list">{t.got.map((c, i) => <div key={i}><span>{c.text}{c.custom ? ` (by ${view.players.find((p) => p.id === c.by)?.name})` : ""}</span><span>✓</span><Report index={c.report} conn={conn} text={c.text} /></div>)}{t.got.length === 0 && <p class="sub">Nothing this time. Brutal.</p>}</div>
+        <div class="list">{t.got.map((c, i) => <div key={i}><span>{c.text}{c.custom ? ` (by ${view.players.find((p) => p.id === c.by)?.name})` : ""}</span><span>✓</span></div>)}{t.got.length === 0 && <p class="sub">Nothing this time. Brutal.</p>}</div>
       </Panel>
       <Scoreboard view={view} />
-      <ReportedNotice view={view} conn={conn} />
       {view.isHost
         ? <button class="primary" onClick={() => conn.action("continue")}>{over ? (view.round + 1 < view.settings.rounds ? "Next round" : "Final scores") : "Next giver"}</button>
         : <p class="small">Waiting for the host…</p>}

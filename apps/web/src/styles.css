@@ -274,8 +274,5 @@ select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var
 .decktile.house{background:#fff;color:var(--ink);border-style:dashed;justify-content:center}
 .card.house,.bigcard.house{border-style:dashed}.bigcard.house::after{content:"Custom"}
 
-.reportlink{background:none;border:0;box-shadow:none;padding:6px 2px;font-size:13px;font-weight:500;text-decoration:underline;color:inherit;text-transform:none;letter-spacing:0;align-self:flex-end}
-.stage>.phone>.reportlink{color:#fff;text-shadow:1px 1px 0 var(--ink)}
 .reportbox{background:var(--paper);color:var(--ink);border:3px dashed var(--ink);padding:12px;display:flex;flex-direction:column;gap:8px}
 .reportbox .chips button{font-size:14px;padding:9px 12px}.reportbox .small,.reportbox .small a{color:var(--ink);text-shadow:none}
-.list>div:has(.reportbox){flex-wrap:wrap}.list .reportbox{flex:1 0 100%}.list .reportlink{align-self:center;flex:0 0 auto}

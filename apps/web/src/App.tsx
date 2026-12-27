@@ -224,7 +224,6 @@ export function friendly(code: string): string {
     not_all_locked: "Someone hasn't locked in their cards yet.",
     host_only: "Only the host can do that.",
     ...BLOCKED_MESSAGE,
-    too_many_reports: "You've reported three cards this game. If it's bad, stop the game and email us.",
     bad_house_deck: "That deck can't be used here.",
     host_is_here: "The host is back.",
     sign_in_to_host: "Sign in first, then you can take over.",
