@@ -21,7 +21,7 @@ export const CUSTOM_MAX_CHARS = 40;
 export const MIN_PLAYERS: Record<Settings["mode"], number> = { teams: 4, ffa: 3 };
 export const MAX_PLAYERS = 16;
 export const GIVER_PAUSE_MS = 15_000;
-export const TEAM_NAMES = ["Red Team", "Blue Team"] as const;
+export const TEAM_NAMES = ["Red Team", "Yellow Team"] as const;
 
 /* ---------- helpers ---------- */
 
