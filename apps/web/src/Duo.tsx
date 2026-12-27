@@ -174,7 +174,7 @@ function DuoPlay({ game, setGame, onQuit }: { game: Game; setGame: (g: Game) => 
   const mostSkipped = [...g.bowl].sort((a, b) => b.skips - a.skips)[0];
   return (
     <>
-      <div class="alert"><p class="tag ink">Game over</p><h1>{lead}</h1><p class="sub">{g.turns} turns · {g.bowl.length} cards</p></div>
+      <div class="alert win"><p class="tag ink">Game over</p><h1>{lead}</h1><p class="sub">{g.turns} turns · {g.bowl.length} cards</p></div>
       {score}
       <Panel title="Awards"><div class="list">
         {g.best && <div><span>Best turn</span><span>{name(g.best.who)} · {g.best.n} cards</span></div>}

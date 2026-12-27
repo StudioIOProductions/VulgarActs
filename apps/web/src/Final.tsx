@@ -13,7 +13,7 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
 
   const main = (
     <>
-      <div class="alert">
+      <div class="alert win">
         <p class="tag ink">Game over</p>
         <h1 class={tv ? "huge" : ""}>{winnerLine}</h1>
         {a.tie && view.teams && <p class="rule">Sudden death: one card, no sound, each team's best giver. First to get it wins.</p>}
