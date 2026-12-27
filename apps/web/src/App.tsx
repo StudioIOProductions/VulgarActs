@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Connection, createRoom, roomExists, roomInfo, myPid, savedName, saveName, savedAvatar, saveAvatar, seatIn, rememberRoom, forgetRoom, roomToReturnTo } from "./net";
 import { keepScreenOn } from "./native";
+import { HOST_AWAY_MS } from "@vulgar-acts/engine";
 import type { PlayerView } from "../../server/src/protocol";
 import { Wordmark, Avatar, Panel, AVATAR_COUNT } from "./ui";
 import { HostScreen } from "./HostScreen";
@@ -174,8 +175,26 @@ function Live({ code, name, avatar }: { code: string; name: string; avatar: numb
       {view.phase === "turnend" && <TurnEndPhone view={view} conn={conn} />}
       {view.phase === "final" && <FinalScreen view={view} conn={conn} />}
       {err && <div class="panel error" onClick={() => setErr("")}>{err}</div>}
+      <HostGone view={view} conn={conn} />
       <LeaveLink conn={conn} />
     </>
+  );
+}
+
+/** The host's phone has been gone a minute: anyone signed in can stand in until they're back. */
+function HostGone({ view, conn }: { view: PlayerView; conn: Connection }) {
+  const [, redraw] = useState(0);
+  const gone = view.hostGoneSince;
+  const left = gone === null ? 0 : gone + HOST_AWAY_MS - conn.now();
+  useEffect(() => { if (gone === null || left <= 0) return; const t = setTimeout(() => redraw((x) => x + 1), left + 200); return () => clearTimeout(t); }, [gone]);
+  if (gone === null || view.isHost || left > 0) return null;
+  const name = view.hostName;
+  return (
+    <Panel title={name ? `${name} dropped out` : "The host left"}>
+      {view.canHost
+        ? <><p class="sub">You can run the game{name ? ` until ${name} is back` : ""}. Everyone keeps their cards and scores.</p><button class="primary" onClick={() => conn.action("takeHost")}>Take over as host</button></>
+        : <p class="sub">Anyone signed in can take over as host. <a href="#account" onClick={() => sessionStorage.setItem("va_after_signin", view.code)}>Sign in</a> and you'll come straight back here.</p>}
+    </Panel>
   );
 }
 
@@ -195,6 +214,8 @@ export function friendly(code: string): string {
     too_few_players: "Not enough players yet. Teams need 4, Free-for-All needs 3.",
     not_all_locked: "Someone hasn't locked in their cards yet.",
     host_only: "Only the host can do that.",
+    host_is_here: "The host is back.",
+    sign_in_to_host: "Sign in first, then you can take over.",
     room_full: "This room is full (16 players).",
     deck_too_small: "Not enough cards in the selected decks for this many players.",
     deck_locked: "Nobody in the room owns that deck.",

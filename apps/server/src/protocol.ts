@@ -15,6 +15,7 @@ export type ClientMsg =
   | { t: "ping" };
 
 export type ActionName =
+  | "takeHost"      // a signed-in player, once the host has been gone a minute
   | "settings"      // host: { patch: Partial<Settings> }
   | "deal"          // host
   | "redraw"

@@ -714,6 +714,44 @@ describe("phones that drop", () => {
   });
 });
 
+describe("standing in for the host", () => {
+  const T = 1_000_000;
+  const withAccts = () => { let s = lobby(); s = E.join(s, "p1", "Jordan", ctx(), 0, { decks: ["afterdark"], starterFull: true }, "a1"); return E.join(s, "p2", "Sam", ctx(), 0, undefined, "a2"); };
+  it("only a signed-in player, only after a minute, and only when the host is away", () => {
+    let s = withAccts();
+    expect(() => E.takeHost(s, "p2", ctx(T))).toThrow("host_is_here");
+    s = E.setConnected(s, "p1", false, T);
+    expect(() => E.takeHost(s, "p2", ctx(T + 30_000))).toThrow("host_is_here");
+    expect(() => E.takeHost(s, "p3", ctx(T + 61_000))).toThrow("sign_in_to_host");
+    expect(E.takeHost(s, "p2", ctx(T + 61_000)).host).toBe("p2");
+  });
+  it("keeps the original host's decks in the room and gives hosting back when they return", () => {
+    let s = E.updateSettings(withAccts(), { decks: ["starter", "afterdark"] });
+    s = E.takeHost(E.setConnected(s, "p1", false, T), "p2", ctx(T + 61_000));
+    expect(s.settings.decks).toContain("afterdark");
+    expect(E.roomAccess(s).starterFull).toBe(true);
+    s = E.join(s, "p1", "Jordan", ctx(T + 90_000));
+    expect(s.host).toBe("p1");
+    expect(s.hostWas).toBeUndefined();
+  });
+  it("lets someone take over at once when the host leaves for good, and never for a TV host", () => {
+    let s = E.removePlayer(withAccts(), "p1");
+    expect(E.takeHost(s, "p2", ctx(T)).host).toBe("p2");
+    let tv = E.createGame("KXRT", "tv");
+    tv = E.join(tv, "p2", "Sam", ctx(), 0, undefined, "a2");
+    expect(E.hostGoneSince(tv)).toBeNull();
+    expect(() => E.takeHost(tv, "p2", ctx(T))).toThrow("host_is_here");
+  });
+  it("passes on again if the stand-in drops, still owed to the original host", () => {
+    let s = E.join(withAccts(), "p3", "Riley", ctx(), 0, undefined, "a3");
+    s = E.takeHost(E.setConnected(s, "p1", false, T), "p2", ctx(T + 61_000));
+    s = E.takeHost(E.setConnected(s, "p2", false, T + 70_000), "p3", ctx(T + 131_000));
+    s = E.setConnected(s, "p2", true, T + 140_000);
+    expect(s.host).toBe("p3");
+    expect(E.setConnected(s, "p1", true, T + 150_000).host).toBe("p1");
+  });
+});
+
 describe("saved custom decks", () => {
   const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
   it("tidies names and cards", () => {

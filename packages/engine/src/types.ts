@@ -110,6 +110,10 @@ export interface GameState {
   code: string;
   phase: Phase;
   host: string;
+  /** Set while a signed-in player is standing in: the original host, who gets it back the moment they return. */
+  hostWas?: string;
+  /** The host left the room for good (as opposed to a TV host, who never has a seat). */
+  hostLeft?: boolean;
   settings: Settings;
   /** Absent in rooms created before saved decks existed. */
   house?: HouseDeck[];

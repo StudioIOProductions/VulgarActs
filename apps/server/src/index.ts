@@ -277,6 +277,7 @@ export class Room {
     const host = () => { if (pid !== g.host) throw new E.RuleError("host_only"); };
     switch (name) {
       case "settings": host(); return E.updateSettings(g, a.patch ?? {});
+      case "takeHost": return E.takeHost(g, pid, c);
       case "deal": host(); return E.deal(g, dealable(g), ALL_GROUPS, c);
       case "redraw": return E.redrawHand(g, pid, a.keep ?? []);
       case "lock": return E.lockPicks(g, pid, a.picks ?? []);

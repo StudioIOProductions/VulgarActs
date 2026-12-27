@@ -185,10 +185,12 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
     next.players[pid].connected = true;
     if (brings) next.players[pid].brings = brings;
     if (acct) next.players[pid].acct = acct;
+    giveBack(next, pid);
     if (next.phase === "lobby") pruneDecks(next);
     return next;
   }
   if (Object.keys(next.players).length >= MAX_PLAYERS) throw new RuleError("room_full");
+  if (pid === s.host) delete next.hostLeft; // the host left and came back before anyone took over
   const late = s.phase !== "lobby";
   next.players[pid] = {
     id: pid, name: trimmed, avatar: av, joined: ctx.now, connected: true, hand: [], swaps: 0,
@@ -218,6 +220,7 @@ export function setConnected(s: GameState, pid: string, connected: boolean, now 
   if (!s.players[pid] || s.players[pid].connected === connected) return s;
   const next = clone(s);
   next.players[pid].connected = connected;
+  if (connected) giveBack(next, pid);
   if (!connected) {
     next.players[pid].awaySince = now;
     const t = next.turn;
@@ -229,9 +232,47 @@ export function setConnected(s: GameState, pid: string, connected: boolean, now 
   return next;
 }
 
+/* ---------- standing in for the host ---------- */
+
+/** How long the host's phone must be gone before someone may stand in. */
+export const HOST_AWAY_MS = 60 * 1000;
+
+function giveBack(next: GameState, pid: string): void {
+  if (next.hostWas === pid) { next.host = pid; delete next.hostWas; }
+}
+
+/** When the host dropped (1 if they left outright), or null while they're here or the host is a TV. */
+export function hostGoneSince(s: GameState): number | null {
+  if (s.hostLeft) return 1;
+  const h = s.players[s.host];
+  return h && !h.connected ? h.awaySince || 1 : null;
+}
+
+/**
+ * A signed-in player takes over hosting. Nothing else changes: the bowl is already dealt, and the
+ * original host keeps their seat, so any decks they brought stay with the room.
+ */
+export function takeHost(s: GameState, pid: string, ctx: Ctx): GameState {
+  const p = s.players[pid];
+  if (!p || pid === s.host) throw new RuleError("not_allowed");
+  if (!p.acct) throw new RuleError("sign_in_to_host");
+  const gone = hostGoneSince(s);
+  if (gone === null || ctx.now - gone < HOST_AWAY_MS) throw new RuleError("host_is_here");
+  const next = clone(s);
+  // If a stand-in drops too, it still goes back to the original host, not to them.
+  if (!s.hostLeft) next.hostWas = s.hostWas ?? s.host;
+  next.host = pid;
+  delete next.hostLeft;
+  return next;
+}
+
 export function removePlayer(s: GameState, pid: string): GameState {
   if (!s.players[pid]) return s;
   const next = clone(s);
+  if (next.hostWas === pid) delete next.hostWas; // the stand-in keeps it
+  if (next.host === pid) {
+    if (next.hostWas) { next.host = next.hostWas; delete next.hostWas; } else next.hostLeft = true;
+  }
   // Keep the rotation pointing at the same person after someone goes. (If the current giver goes, endTurn below steps on.)
   const ending = next.phase === "turn" && next.turn?.giver === pid;
   const reaim = (members: string[], from: number) => {
@@ -760,6 +801,8 @@ export interface PlayerView {
   settings: Settings;
   players: { id: string; name: string; avatar: number; connected: boolean; locked: boolean; team: 0 | 1 | null; lateJoiner: boolean }[];
   hostName: string;
+  hostGoneSince: number | null; // ms epoch; a signed-in player may take over HOST_AWAY_MS later
+  canHost: boolean; // this player is signed in
   house: { id: string; name: string; by: string; count: number }[];
   myHand: { text: string; deck: string }[];
   mySwapsLeft: number;
@@ -803,6 +846,8 @@ export function viewFor(s: GameState, pid: string): PlayerView {
     me: pid,
     isHost: pid === s.host,
     hostName: s.players[s.host]?.name ?? "",
+    hostGoneSince: hostGoneSince(s),
+    canHost: !!me?.acct,
     settings: s.settings,
     access: roomAccess(s),
     house: (s.house ?? []).map((h) => ({ id: h.id, name: h.name, by: h.by, count: h.cards.length })),
