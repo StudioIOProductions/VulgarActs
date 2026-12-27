@@ -1,5 +1,6 @@
 /** Small shared pieces: wordmark, avatars, segmented controls. */
 import type { ComponentChildren } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
 /** The wordmark, ransom-note style like the box: every letter in its own black tile on the red bar,
  *  each tile cut a little differently (pitch, size, height) so no two look alike. */
@@ -24,12 +25,31 @@ export function DeckTile({ d, on, locked, starterFull, onToggle, onLocked }: {
   const isStarter = d.id === "starter";
   const cards = isStarter && !starterFull ? `${d.freeCount} of ${d.count} cards` : `${d.count} cards`;
   return (
-    <button type="button" class={"decktile" + (on ? " on" : "") + (locked ? " locked" : "")} aria-pressed={on} style={{ background: d.color, color: d.ink }}
+    <button type="button" data-deck={d.id} class={"decktile" + (on ? " on" : "") + (locked ? " locked" : "")} aria-pressed={on} style={{ background: d.color, color: d.ink }}
       onClick={locked ? onLocked : onToggle}>
       <img src={d.art} alt="" />
       <span class="dt"><b>{d.title}</b><span>{cards}{d.rating === "18+" ? " · 18+" : ""}</span></span>
       <span class="dcheck">{locked ? "🔒 Locked" : on ? "✓ In play" : "Off"}</span>
     </button>
+  );
+}
+
+/** The 18+ check. Goes inside a .deckgrid and opens on top of the pack that was tapped, so it's always where you're looking. */
+export function Gate18({ text, yes, onYes, onNo }: { text: string; yes: string; onYes: () => void; onNo: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const tile = el.parentElement!.querySelector<HTMLElement>('[data-deck="afterdark"]');
+    if (tile) el.style.top = tile.offsetTop + "px";
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    el.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div ref={box} class="gate18 over" role="alertdialog" aria-label="After Dark is 18+" tabIndex={-1} onKeyDown={(e) => e.key === "Escape" && onNo()}>
+      <h3>After Dark is 18+</h3>
+      <p>{text}</p>
+      <div class="row"><button type="button" onClick={onNo}>Not tonight</button><button type="button" class="primary" onClick={onYes}>{yes}</button></div>
+    </div>
   );
 }
 

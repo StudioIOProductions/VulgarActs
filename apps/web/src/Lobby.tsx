@@ -1,6 +1,6 @@
 import type { PlayerView, Settings } from "../../server/src/protocol";
 import type { Connection } from "./net";
-import { Avatar, Seg, Panel, DeckTile } from "./ui";
+import { Avatar, Seg, Panel, DeckTile, Gate18 } from "./ui";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { useEffect, useState } from "preact/hooks";
 import { me as whoAmI } from "./net";
@@ -35,13 +35,6 @@ export function SettingsPanel({ view, conn }: { view: PlayerView; conn: Connecti
   };
   return (
     <Panel title="Settings">
-      {gate && (
-        <div class="gate18">
-          <h3>After Dark is 18+</h3>
-          <p>Every card in it is explicit. Confirm everyone in the room is an adult and that nobody will be ambushed.</p>
-          <div class="row"><button onClick={() => setGate(null)}>Not tonight</button><button class="primary" onClick={() => { set({ decks: gate }); setGate(null); }}>Everyone's 18+</button></div>
-        </div>
-      )}
       <label>Mode</label>
       <Seg id="mode" value={st.mode} options={[{ v: "teams", label: "Two teams" }, { v: "ffa", label: "Free-for-all" }]} onChange={(v) => set({ mode: v })} />
       <label>Rounds</label>
@@ -52,6 +45,7 @@ export function SettingsPanel({ view, conn }: { view: PlayerView; conn: Connecti
       <Seg id="per" value={st.cardsPerPlayer} options={[3, 4, 5].map((v) => ({ v, label: String(v) }))} onChange={(v) => set({ cardsPerPlayer: v })} />
       <label>Decks in play</label>
       <div class="deckgrid" id="decks">
+        {gate && <Gate18 text="Every card in it is explicit. Confirm everyone in the room is an adult and that nobody will be ambushed." yes="Everyone's 18+" onNo={() => setGate(null)} onYes={() => { set({ decks: gate }); setGate(null); }} />}
         {DECK_SUMMARIES.map((d) => {
           const on = st.decks.includes(d.id);
           const locked = !view.access.decks.includes(d.id);
