@@ -141,12 +141,36 @@ describe("dealing", () => {
 });
 
 describe("the bowl", () => {
-  it("lets a player redraw the whole hand once", () => {
+  it("swaps only the cards a player isn't keeping, once per card they pick", () => {
     let s = E.deal(lobby(), CARDS, GROUPS, ctx());
-    const before = [...s.players.p1.hand];
-    s = E.redrawHand(s, "p1", ctx(0, 7));
-    expect(s.players.p1.hand).not.toEqual(before);
-    expect(() => E.redrawHand(s, "p1", ctx())).toThrow("already_redrawn");
+    const start = [...s.players.p1.hand];
+    const total = s.spare.length;
+    for (let n = 0; n < 3; n++) {
+      const before = [...s.players.p1.hand];
+      s = E.redrawHand(s, "p1", [1, 4]);
+      const after = s.players.p1.hand;
+      expect([after[1], after[4]]).toEqual([start[1], start[4]]);
+      [0, 2, 3, 5].forEach((i) => expect(before).not.toContain(after[i]));
+      expect(new Set(after).size).toBe(6);
+      expect(s.spare.length).toBe(total);
+    }
+    expect(E.viewFor(s, "p1").mySwapsLeft).toBe(0);
+    expect(E.viewFor(s, "p2").mySwapsLeft).toBe(3);
+    expect(() => E.redrawHand(s, "p1", [])).toThrow("no_swaps_left");
+  });
+  it("matches the number of swaps to the number of cards each player picks", () => {
+    for (const cardsPerPlayer of [2, 4, 5]) {
+      let s = E.deal(E.updateSettings(lobby(), { cardsPerPlayer }), CARDS, GROUPS, ctx());
+      expect(E.viewFor(s, "p1").mySwapsLeft).toBe(cardsPerPlayer);
+      for (let n = 0; n < cardsPerPlayer; n++) s = E.redrawHand(s, "p1", [0]);
+      expect(() => E.redrawHand(s, "p1", [0])).toThrow("no_swaps_left");
+    }
+  });
+  it("doesn't use up a swap when there is nothing to swap", () => {
+    const s = E.deal(lobby(), CARDS, GROUPS, ctx());
+    expect(() => E.redrawHand(s, "p1", [0, 1, 2, 3, 4, 5])).toThrow("nothing_to_swap");
+    expect(() => E.redrawHand({ ...s, spare: [] }, "p1", [])).toThrow("nothing_to_swap");
+    expect(() => E.redrawHand(s, "p1", [9])).toThrow("bad_hand_index");
   });
   it("requires exactly cardsPerPlayer picks", () => {
     const s = E.deal(lobby(), CARDS, GROUPS, ctx());

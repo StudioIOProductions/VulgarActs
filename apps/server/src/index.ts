@@ -221,7 +221,7 @@ export class Room {
     switch (name) {
       case "settings": host(); return E.updateSettings(g, a.patch ?? {});
       case "deal": host(); return E.deal(g, dealable(g), ALL_GROUPS, c);
-      case "redraw": return E.redrawHand(g, pid, c);
+      case "redraw": return E.redrawHand(g, pid, a.keep ?? []);
       case "lock": return E.lockPicks(g, pid, a.picks ?? []);
       case "start": host(); if (!a.force && !E.allLocked(g)) throw new E.RuleError("not_all_locked"); return E.startGame(g, c);
       case "announce": host(); return E.announceTurn(g);

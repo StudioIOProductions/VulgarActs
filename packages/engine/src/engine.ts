@@ -134,7 +134,7 @@ export function join(s: GameState, pid: string, name: string, ctx: Ctx, avatar =
   if (Object.keys(next.players).length >= MAX_PLAYERS) throw new RuleError("room_full");
   const late = s.phase !== "lobby";
   next.players[pid] = {
-    id: pid, name: trimmed, avatar: av, joined: ctx.now, connected: true, hand: [], redrawn: false,
+    id: pid, name: trimmed, avatar: av, joined: ctx.now, connected: true, hand: [], swaps: 0,
     locked: false, picks: [], lateJoiner: late, ...(brings ? { brings } : {}),
   };
   if (late && next.teams) {
@@ -214,7 +214,7 @@ export function deal(s: GameState, allCards: DeckCard[], groups: string[][], ctx
     next.players[p.id].hand = order.splice(0, HAND_SIZE);
     next.players[p.id].locked = false;
     next.players[p.id].picks = [];
-    next.players[p.id].redrawn = false;
+    next.players[p.id].swaps = 0;
   }
   next.spare = order;
 
@@ -258,18 +258,29 @@ export function movePlayerToTeam(s: GameState, pid: string, team: 0 | 1): GameSt
   return next;
 }
 
-export function redrawHand(s: GameState, pid: string, ctx: Ctx): GameState {
+/**
+ * Swap the cards a player doesn't want for new ones, once per card they
+ * have to pick (three picks, three swaps).
+ * `keep` holds hand positions to leave alone; kept cards stay in the same slots.
+ * New cards come off the front of the spare pile and discards go to the back,
+ * so nobody is handed back what they just threw away unless the pile runs dry.
+ */
+export const maxSwaps = (s: GameState) => s.settings.cardsPerPlayer;
+
+export function redrawHand(s: GameState, pid: string, keep: number[] = []): GameState {
   requirePhase(s, "pick");
   const p = s.players[pid];
   if (!p) throw new RuleError("no_such_player");
   if (p.locked) throw new RuleError("already_locked");
-  if (p.redrawn) throw new RuleError("already_redrawn");
-  if (s.spare.length < HAND_SIZE) throw new RuleError("deck_too_small");
+  if ((p.swaps ?? 0) >= maxSwaps(s)) throw new RuleError("no_swaps_left");
+  if (!Array.isArray(keep) || keep.some((i) => !Number.isInteger(i) || i < 0 || i >= p.hand.length)) throw new RuleError("bad_hand_index");
+  const out = p.hand.map((_, i) => i).filter((i) => !keep.includes(i)).slice(0, s.spare.length);
+  if (!out.length) throw new RuleError("nothing_to_swap");
   const next = clone(s);
-  const spare = shuffle([...next.spare, ...p.hand], ctx.random);
-  next.players[pid].hand = spare.splice(0, HAND_SIZE);
-  next.players[pid].redrawn = true;
-  next.spare = spare;
+  const me = next.players[pid];
+  const fresh = next.spare.splice(0, out.length);
+  out.forEach((slot, k) => { next.spare.push(me.hand[slot]); me.hand[slot] = fresh[k]; });
+  me.swaps = (p.swaps ?? 0) + 1;
   return next;
 }
 
@@ -631,7 +642,7 @@ export function playAgain(s: GameState): GameState {
   const next = clone(s);
   next.phase = "lobby";
   for (const p of Object.values(next.players)) {
-    p.hand = []; p.locked = false; p.picks = []; p.redrawn = false; p.lateJoiner = false;
+    p.hand = []; p.locked = false; p.picks = []; p.swaps = 0; p.lateJoiner = false;
   }
   next.cards = []; next.spare = []; next.bowl = []; next.pool = []; next.round = 0;
   next.teams = null; next.turn = null; next.pts = {}; next.given = {}; next.order = []; next.orderIdx = 0;
@@ -656,7 +667,7 @@ export interface PlayerView {
   players: { id: string; name: string; avatar: number; connected: boolean; locked: boolean; team: 0 | 1 | null; lateJoiner: boolean }[];
   hostName: string;
   myHand: { text: string; deck: string }[];
-  myRedrawn: boolean;
+  mySwapsLeft: number;
   myLocked: boolean;
   teams: { name: string; pts: number; members: string[] }[] | null;
   pts: Record<string, number>;
@@ -700,7 +711,7 @@ export function viewFor(s: GameState, pid: string): PlayerView {
     access: roomAccess(s),
     players: playerList(s).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected, locked: p.locked, team: teamOf(s, p.id), lateJoiner: p.lateJoiner })),
     myHand: me && s.phase === "pick" ? me.hand.map((i) => ({ text: s.cards[i].text, deck: s.cards[i].deck })) : [],
-    myRedrawn: me?.redrawn ?? false,
+    mySwapsLeft: maxSwaps(s) - (me?.swaps ?? 0),
     myLocked: me?.locked ?? false,
     teams: s.teams ? s.teams.map((x) => ({ name: x.name, pts: x.pts, members: x.members })) : null,
     pts: s.pts,

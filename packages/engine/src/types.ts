@@ -34,7 +34,7 @@ export interface Player {
   connected: boolean;
   /** Indexes into the deck card list dealt to this player. */
   hand: number[];
-  redrawn: boolean;
+  swaps: number; // times they have swapped cards this game
   locked: boolean;
   /** Final picks for the bowl; set when locked. */
   picks: PickedCard[];

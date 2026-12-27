@@ -186,6 +186,8 @@ export function friendly(code: string): string {
     deck_too_small: "Not enough cards in the selected decks for this many players.",
     deck_locked: "Nobody in the room owns that deck.",
     join_first: "Join the room first.",
+    no_swaps_left: "You've used all your swaps.",
+    nothing_to_swap: "There are no spare cards left to swap in.",
   };
   return m[code] ?? code.replace(/_/g, " ");
 }
