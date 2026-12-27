@@ -17,7 +17,7 @@ function Offer({ view, tv, customs }: { view: PlayerView; tv: boolean; customs: 
   const seen = r && r.repeats > 0 ? r : null;
   return (
     <div class="nudge">
-      <b>{seen ? `${seen.repeats} of the ${seen.dealt} main deck cards this game were repeats.` : `That was the free deck: ${main.freeCount} of ${main.count} cards.`}</b>{" "}
+      <b>{seen ? `${seen.repeats} of the ${seen.dealt} main deck cards this game were repeats.` : r && r.game > 1 ? `You've seen ${r.seen} of the ${main.freeCount} free cards.` : `That was the free deck: ${main.freeCount} of ${main.count} cards.`}</b>{" "}
       The full main deck adds {more} new ones{customs > 0 ? " and saves the cards you wrote" : ""}. $4.99, one time.{" "}
       {tv ? <span>Get it at <b>vulgaracts.com/#store</b>.</span> : <span><a href="#store">Get the main deck</a> or <a href="#store">see all the decks</a>.</span>}
     </div>

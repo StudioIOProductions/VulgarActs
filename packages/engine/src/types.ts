@@ -117,7 +117,7 @@ export interface GameState {
   settings: Settings;
   /** Absent in rooms created before saved decks existed. */
   house?: HouseDeck[];
-  /** Built-in card ids put in front of players this game, and in this room's earlier games. For the honest repeat count. */
+  /** Card ids put in front of players this game, and in this room's earlier games (longest ago first). Fresh cards are dealt first; also the honest repeat count. */
   shown?: string[];
   seenBefore?: string[];
   /** Which game this is for the room, from 1. */

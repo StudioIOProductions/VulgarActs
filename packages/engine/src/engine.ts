@@ -309,28 +309,37 @@ export function deal(s: GameState, allCards: DeckCard[], groups: string[][], ctx
   if (players.length < min) throw new RuleError("too_few_players", `need ${min}`);
 
   const inDecks = allCards.filter((c) => s.settings.decks.includes(c.deck));
+  const lastSeen = new Map((s.seenBefore ?? []).map((id, at) => [id, at] as const));
   const drop = new Set<string>();
   for (const g of groups) {
     const present = g.filter((id) => inDecks.some((c) => c.id === id));
     if (present.length > 1) {
-      const keep = present[Math.floor(ctx.random() * present.length)];
+      // Near-twins: if the room has seen one, that's the one that stays (at the back), not its unseen lookalike.
+      const known = present.filter((id) => lastSeen.has(id));
+      const from = known.length ? known : present;
+      const keep = from[Math.floor(ctx.random() * from.length)];
       present.forEach((id) => id !== keep && drop.add(id));
     }
   }
   const cards = inDecks.filter((c) => !drop.has(c.id));
   if (cards.length < players.length * HAND_SIZE) throw new RuleError("deck_too_small");
 
-  // Deal evenly across decks: interleave shuffled per-deck queues.
-  const byDeck = new Map<string, number[]>();
-  cards.forEach((c, i) => byDeck.set(c.deck, [...(byDeck.get(c.deck) ?? []), i]));
-  const queues = [...byDeck.values()].map((q) => shuffle(q, ctx.random));
-  const order: number[] = [];
-  let qi = 0;
-  while (queues.some((q) => q.length)) {
-    const q = queues[qi % queues.length];
-    if (q.length) order.push(q.shift()!);
-    qi++;
-  }
+  // Cards this room hasn't seen come first, then the ones it saw longest ago. Each part is dealt evenly
+  // across decks by interleaving shuffled per-deck queues.
+  const interleave = (idx: number[]): number[] => {
+    const byDeck = new Map<string, number[]>();
+    idx.forEach((i) => byDeck.set(cards[i].deck, [...(byDeck.get(cards[i].deck) ?? []), i]));
+    const queues = [...byDeck.values()].map((q) => shuffle(q, ctx.random));
+    const out: number[] = [];
+    for (let k = 0; queues.some((q) => q.length); k++) { const q = queues[k % queues.length]; if (q.length) out.push(q.shift()!); }
+    return out;
+  };
+  const all = cards.map((_, i) => i);
+  const order = interleave(all.filter((i) => !lastSeen.has(cards[i].id)));
+  // Oldest first, in batches of one game's worth, so the same hands don't come round again together.
+  const seen = all.filter((i) => lastSeen.has(cards[i].id)).sort((a, b) => lastSeen.get(cards[a].id)! - lastSeen.get(cards[b].id)!);
+  const batch = players.length * HAND_SIZE;
+  for (let k = 0; k < seen.length; k += batch) order.push(...interleave(seen.slice(k, k + batch)));
 
   const next = clone(s);
   next.cards = cards;
@@ -776,17 +785,17 @@ export function declareSuddenDeath(s: GameState, team: 0 | 1): GameState {
 
 /** Same room, same players, fresh bowl: back to the lobby keeping names and settings. */
 /** What the main deck looked like this game: how many of its cards came up, and how many of those this room had seen in earlier games. */
-export interface Recap { game: number; dealt: number; repeats: number }
+export interface Recap { game: number; dealt: number; repeats: number; seen: number } // seen: different main-deck cards so far in this room
 
 function noteShown(next: GameState, idx: number[]): void {
-  next.shown = [...new Set([...(next.shown ?? []), ...idx.map((i) => next.cards[i]).filter((c) => !isHouse(c.deck)).map((c) => c.id)])];
+  next.shown = [...new Set([...(next.shown ?? []), ...idx.map((i) => next.cards[i].id)])];
 }
 
 export function recap(s: GameState): Recap {
   const main = new Set(s.cards.filter((c) => c.deck === "starter").map((c) => c.id));
   const dealt = (s.shown ?? []).filter((id) => main.has(id));
   const before = new Set(s.seenBefore ?? []);
-  return { game: s.gameNo ?? 1, dealt: dealt.length, repeats: dealt.filter((id) => before.has(id)).length };
+  return { game: s.gameNo ?? 1, dealt: dealt.length, repeats: dealt.filter((id) => before.has(id)).length, seen: [...main].filter((id) => before.has(id) || dealt.includes(id)).length };
 }
 
 export function playAgain(s: GameState): GameState {
@@ -796,7 +805,8 @@ export function playAgain(s: GameState): GameState {
   for (const p of Object.values(next.players)) {
     p.hand = []; p.locked = false; p.picks = []; p.swaps = 0; p.lateJoiner = false;
   }
-  next.seenBefore = [...new Set([...(s.seenBefore ?? []), ...(s.shown ?? [])])];
+  const again = new Set(s.shown ?? []);
+  next.seenBefore = [...(s.seenBefore ?? []).filter((id) => !again.has(id)), ...again]; // in the order last seen
   next.shown = [];
   next.cards = []; next.spare = []; next.bowl = []; next.pool = []; next.round = 0;
   next.teams = null; next.turn = null; next.pts = {}; next.given = {}; next.order = []; next.orderIdx = 0;

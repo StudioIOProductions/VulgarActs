@@ -762,16 +762,42 @@ describe("repeat count", () => {
   };
   it("counts exactly the cards this room saw in an earlier game, swaps included", () => {
     const one = play(lobby(6), 3);
-    expect(E.recap(one.s)).toEqual({ game: 1, dealt: one.ids.size, repeats: 0 });
+    expect(E.recap(one.s)).toEqual({ game: 1, dealt: one.ids.size, repeats: 0, seen: one.ids.size });
     const two = play(E.playAgain(one.s), 8);
     const both = [...two.ids].filter((id) => one.ids.has(id)).length;
     expect(both).toBeGreaterThan(0);
-    expect(E.recap(two.s)).toEqual({ game: 2, dealt: two.ids.size, repeats: both });
+    expect(E.recap(two.s)).toEqual({ game: 2, dealt: two.ids.size, repeats: both, seen: one.ids.size + two.ids.size - both });
   });
   it("leaves saved custom cards out", () => {
     let s = E.bringHouse(lobby(), "p2", { id: "abc-1", name: "Lake", cards: ["one", "two", "three"] });
     s = E.deal(s, [...E.houseCards(s), ...CARDS], [], ctx());
-    expect(s.shown!.some((id) => id.startsWith("house"))).toBe(false);
+    const main = Object.values(s.players).flatMap((p) => p.hand.map((i) => s.cards[i])).filter((c) => c.deck === "starter").length;
+    expect(E.recap(s).dealt).toBe(main);
+  });
+  it("deals nothing twice until the room has seen everything, then the oldest first", () => {
+    let s = lobby(4); // 24 a game from 60 cards: two clean games, then 12 fresh and 12 from game one
+    const games: string[][] = [];
+    for (let g = 0; g < 4; g++) {
+      s = E.deal(s, CARDS, [], ctx(1, 11 + g));
+      games.push(Object.values(s.players).flatMap((p) => p.hand.map((i) => s.cards[i].id)));
+      s = E.playAgain({ ...s, phase: "final" });
+    }
+    const overlap = (a: number, b: number) => games[a].filter((id) => games[b].includes(id)).length;
+    expect(overlap(1, 0)).toBe(0);
+    expect(overlap(2, 1)).toBe(0);
+    expect(overlap(2, 0)).toBe(12);
+    expect(overlap(3, 0)).toBe(12); // the other half of game one
+    expect(overlap(3, 2)).toBe(0);
+  });
+  it("offers unseen cards first when swapping", () => {
+    let s = E.playAgain({ ...E.deal(lobby(4), CARDS, [], ctx(1, 5)), phase: "final" });
+    const old = new Set(s.seenBefore);
+    s = E.redrawHand(E.deal(s, CARDS, [], ctx(1, 6)), "p1");
+    expect(s.players.p1.hand.some((i) => old.has(s.cards[i].id))).toBe(false);
+  });
+  it("treats a lookalike of a seen card as seen", () => {
+    const s = { ...lobby(4), seenBefore: ["s0"] };
+    expect(E.deal(s, CARDS, GROUPS, ctx()).cards.some((c) => c.id === "s1")).toBe(false);
   });
 });
 
