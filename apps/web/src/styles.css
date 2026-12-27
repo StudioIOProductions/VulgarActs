@@ -338,7 +338,8 @@ select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var
 .nerves .t-body{animation:t-nerves .16s linear infinite}@keyframes t-nerves{0%,100%{transform:translateX(-4px) rotate(-1.5deg)}50%{transform:translateX(4px) rotate(1.5deg)}}
 .t-face{animation:t-slide .32s ease-out both}.t-who{animation:t-slide .32s .06s ease-out both}@keyframes t-slide{from{transform:translateX(-260px);opacity:0}70%{transform:translateX(14px)}}
 .t-face.shake{animation:t-flinch .4s ease-out}@keyframes t-flinch{15%{transform:translateX(-34px) scale(.86,1.08)}40%{transform:translateX(24px)}65%{transform:translateX(-12px)}}
-.t-shout{animation:t-slam .34s ease-out both}@keyframes t-slam{from{transform:scale(2.5);opacity:0}70%{transform:scale(.94);opacity:1}}
+/* Seen at full size first, then slams down. The short wait lets a slow TV finish drawing the page. */
+.t-shout{animation:t-slam .34s .12s linear both}@keyframes t-slam{0%{transform:scale(2.6);opacity:0}15%{transform:scale(2.16);opacity:1}30%{transform:scale(1.78)}50%{transform:scale(1.4)}70%{transform:scale(1.14)}85%{transform:scale(.975)}100%{transform:scale(1)}}
 .t-center .t-tag{animation:t-tag .25s .2s ease-out both}@keyframes t-tag{from{transform:translateY(-80px) rotate(-2deg);opacity:0}}
 .t-center .t-rule{animation:t-rise .25s .24s ease-out both}.t-recap .t-main{animation:t-rise .3s ease-out both}.t-recap .t-main+.t-main{animation-delay:.08s}.t-got span{animation:t-rise .18s ease-out both}@keyframes t-rise{from{transform:translateY(50px);opacity:0}}
 .t-winners .t-body{animation:t-party .75s ease-in-out infinite}@keyframes t-party{0%,100%{transform:scale(1.06,.93)}45%{transform:translateY(-44px) scale(.96,1.05)}}
