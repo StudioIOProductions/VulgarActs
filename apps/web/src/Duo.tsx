@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE } from "@vulgar-acts/decks";
-import { shuffle, ROUNDS } from "@vulgar-acts/engine";
+import { shuffle, ROUNDS, Spread, themeCaps } from "@vulgar-acts/engine";
 import { Wordmark, Avatar, Seg, Panel, AVATAR_COUNT, deckClass, DeckTile, Gate18 } from "./ui";
 import { me } from "./net";
 import { Scoreboard } from "./Turn";
@@ -26,7 +26,11 @@ function dealBowl(decks: string[], customs: string[], starterFull: boolean): Car
   const inDecks = ALL_CARDS.filter((c) => decks.includes(c.deck) && (c.deck !== "starter" || starterFull || free.has(c.id)));
   const drop = new Set<string>();
   for (const g of ALL_GROUPS) { const present = g.filter((id) => inDecks.some((c) => c.id === id)); if (present.length > 1) { const keep = present[Math.floor(Math.random() * present.length)]; present.forEach((id) => id !== keep && drop.add(id)); } }
-  const cards = shuffle(inDecks.filter((c) => !drop.has(c.id)), Math.random).slice(0, Math.max(0, BOWL - customs.length));
+  const left = inDecks.filter((c) => !drop.has(c.id));
+  const queue = shuffle(left.map((_, i) => i), Math.random);
+  const want = Math.min(left.length, Math.max(0, BOWL - customs.length));
+  const spread = new Spread(left, themeCaps(left, queue, want));
+  const cards = Array.from({ length: want }, () => left[spread.draw(queue, [])]);
   const bowl: Card[] = cards.map((c) => ({ text: c.text, custom: false, deck: c.deck, skips: 0 }));
   customs.forEach((t) => bowl.push({ text: t, custom: true, deck: null, skips: 0 }));
   return shuffle(bowl, Math.random);

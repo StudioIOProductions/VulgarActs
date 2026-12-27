@@ -801,6 +801,33 @@ describe("repeat count", () => {
   });
 });
 
+describe("spreading themes", () => {
+  // 60 cards: six themes of five, thirty about nothing in particular.
+  const themed = CARDS.slice(0, 60).map((c, i) => ({ ...c, deck: "starter", themes: i < 30 ? ["t" + (i % 6)] : [] }));
+  const of = (s: GameState, pid: string) => s.players[pid].hand.flatMap((i) => s.cards[i].themes ?? []);
+  it("never puts two of a theme in a hand or more than two in the room", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const s = E.deal(lobby(4), themed, [], ctx(1, seed));
+      const all: string[] = [];
+      for (const pid in s.players) { const t = of(s, pid); expect(new Set(t).size).toBe(t.length); all.push(...t); }
+      for (const t of new Set(all)) expect(all.filter((x) => x === t).length).toBeLessThanOrEqual(2);
+      expect(new Set(Object.values(s.players).flatMap((p) => p.hand)).size).toBe(24);
+    }
+  });
+  it("keeps swaps to the same rule", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const s = E.redrawHand(E.deal(lobby(4), themed, [], ctx(1, seed)), "p1", [0, 1]);
+      const t = of(s, "p1"); expect(new Set(t).size).toBe(t.length);
+      expect(new Set([...Object.values(s.players).flatMap((p) => p.hand), ...s.spare]).size).toBe(60);
+    }
+  });
+  it("still deals when every card is about the same thing", () => {
+    const same = CARDS.slice(0, 40).map((c) => ({ ...c, themes: ["x"] }));
+    const s = E.deal(lobby(6), same, [], ctx());
+    expect(Object.values(s.players).every((p) => p.hand.length === E.HAND_SIZE)).toBe(true);
+  });
+});
+
 describe("saved custom decks", () => {
   const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
   it("tidies names and cards", () => {

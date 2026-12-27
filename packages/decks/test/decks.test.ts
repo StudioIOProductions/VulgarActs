@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DECKS, ALL_CARDS, ALL_GROUPS, deckById } from "../src/index";
+import { DECKS, ALL_CARDS, ALL_GROUPS, deckById, STARTER_FREE, themesOf } from "../src/index";
 
 describe("decks", () => {
   it("ships Starter, After Dark, Office Party and Pop Culture Trash with the expected sizes", () => {
@@ -28,5 +28,18 @@ describe("decks", () => {
   });
   it("never repeats a card text within a deck", () => {
     for (const d of DECKS) expect(new Set(d.cards.map((c) => c.text.toLowerCase())).size).toBe(d.cards.length);
+  });
+  it("gives everyone 120 real Starter cards", () => {
+    const ids = new Set(deckById("starter")!.cards.map((c) => c.id));
+    expect(new Set(STARTER_FREE).size).toBe(120);
+    STARTER_FREE.forEach((id) => expect(ids.has(id)).toBe(true));
+  });
+  it("tags what a card is about, and isn't fooled by lookalike words", () => {
+    expect(themesOf("Tyrannosaurus-PECS")).toEqual(["dinosaurs"]);
+    expect(themesOf("Shedding your teeth daily")).toEqual(["teeth"]);
+    expect(themesOf("Touch my boobies")).toEqual(["boobs"]);
+    expect(themesOf("Accidental vasectomy")).not.toContain("teeth");
+    expect(themesOf("My pet corn dog")).toEqual([]);
+    expect(themesOf("Signing your own birthday card")).toEqual([]);
   });
 });

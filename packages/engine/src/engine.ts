@@ -298,6 +298,43 @@ export function removePlayer(s: GameState, pid: string): GameState {
 /* ---------- dealing ---------- */
 
 /**
+ * Spreads themes out while cards are drawn: no two of a kind in one hand, and only one or two of a kind in
+ * play across the room. It bends rather than fails: when nothing clean is left it takes the least-bad card.
+ */
+export class Spread {
+  private count = new Map<string, number>();
+  constructor(private cards: DeckCard[], readonly cap: Record<string, number>) {}
+  add(i: number): void { for (const t of this.cards[i].themes ?? []) this.count.set(t, (this.count.get(t) ?? 0) + 1); }
+  /** Take the best card for this hand out of the queue. Stays within the front card's tier and deck, so fresh cards still come first and decks stay evenly mixed. */
+  draw(queue: number[], hand: number[], tier: (i: number) => number = () => 0): number {
+    const held = new Set(hand.flatMap((i) => this.cards[i].themes ?? []));
+    const front = queue[0], deck = this.cards[front].deck, level = tier(front);
+    let best = 0, bestCost = Infinity;
+    for (let k = 0; k < queue.length && bestCost > 0; k++) {
+      const c = this.cards[queue[k]];
+      if (c.deck !== deck || tier(queue[k]) !== level) continue;
+      let cost = 0;
+      for (const t of c.themes ?? []) cost += (held.has(t) ? 10 : 0) + Math.max(0, (this.count.get(t) ?? 0) + 1 - (this.cap[t] ?? 2));
+      if (cost < bestCost) { best = k; bestCost = cost; }
+    }
+    const got = queue[best];
+    queue[best] = front; // the passed-over card waits in its place
+    queue.shift();
+    this.add(got);
+    return got;
+  }
+}
+
+/** One or two of a theme per game, by how many there are to go round before the fresh cards run out. */
+export function themeCaps(cards: DeckCard[], fresh: number[], dealt: number): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const i of fresh) for (const t of cards[i].themes ?? []) n[t] = (n[t] ?? 0) + 1;
+  const share = dealt / Math.max(dealt, fresh.length);
+  for (const t in n) n[t] = Math.min(2, Math.max(1, Math.round(n[t] * share)));
+  return n;
+}
+
+/**
  * Build this game's dealable card list: filter to selected decks, drop all but
  * one card of each variant group, then deal HAND_SIZE to every player.
  * `groups` holds arrays of card ids that are the same joke in new clothes.
@@ -344,8 +381,13 @@ export function deal(s: GameState, allCards: DeckCard[], groups: string[][], ctx
   const next = clone(s);
   next.cards = cards;
   next.phase = "pick";
+  const spread = new Spread(cards, themeCaps(cards, order.filter((i) => !lastSeen.has(cards[i].id)), batch));
+  const tier = (i: number) => (lastSeen.has(cards[i].id) ? 1 : 0);
+  const hands = new Map(players.map((p) => [p.id, [] as number[]]));
+  for (const p of players) for (let k = 0; k < HAND_SIZE; k++) hands.get(p.id)!.push(spread.draw(order, hands.get(p.id)!, tier));
+  next.themeCap = spread.cap;
   for (const p of players) {
-    next.players[p.id].hand = order.splice(0, HAND_SIZE);
+    next.players[p.id].hand = hands.get(p.id)!;
     next.players[p.id].locked = false;
     next.players[p.id].picks = [];
     next.players[p.id].swaps = 0;
@@ -415,7 +457,15 @@ export function redrawHand(s: GameState, pid: string, keep: number[] = []): Game
   if (!out.length) throw new RuleError("nothing_to_swap");
   const next = clone(s);
   const me = next.players[pid];
-  const fresh = next.spare.splice(0, out.length);
+  // Same spreading as the deal, judged against the hands as they stand without the cards going back.
+  // Order of preference: never seen by this room, seen in an earlier game, already turned down this game.
+  const shown = new Set(s.shown ?? []), before = new Set(s.seenBefore ?? []);
+  const tier = (i: number) => (shown.has(s.cards[i].id) ? 2 : before.has(s.cards[i].id) ? 1 : 0);
+  const hand = keep.map((i) => me.hand[i]);
+  const spread = new Spread(s.cards, s.themeCap ?? {});
+  hand.forEach((i) => spread.add(i));
+  Object.values(s.players).forEach((q) => { if (q.id !== pid) q.hand.forEach((i) => spread.add(i)); });
+  const fresh = out.map(() => { const i = spread.draw(next.spare, hand, tier); hand.push(i); return i; });
   out.forEach((slot, k) => { next.spare.push(me.hand[slot]); me.hand[slot] = fresh[k]; });
   me.swaps = (p.swaps ?? 0) + 1;
   noteShown(next, fresh);

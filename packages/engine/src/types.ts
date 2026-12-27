@@ -64,6 +64,8 @@ export interface DeckCard {
   id: string;
   text: string;
   deck: string;
+  /** What it's about ("teeth", "farts"), used only to spread a deal out. */
+  themes?: string[];
 }
 
 export interface PickedCard {
@@ -120,6 +122,8 @@ export interface GameState {
   /** Card ids put in front of players this game, and in this room's earlier games (longest ago first). Fresh cards are dealt first; also the honest repeat count. */
   shown?: string[];
   seenBefore?: string[];
+  /** How many cards of each theme this game should have in hands at once. */
+  themeCap?: Record<string, number>;
   /** Which game this is for the room, from 1. */
   gameNo?: number;
   players: Record<string, Player>;

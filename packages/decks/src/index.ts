@@ -5,6 +5,8 @@
  * one is dealt per game.
  */
 import type { DeckCard } from "@vulgar-acts/engine";
+import { themesOf } from "./themes";
+export { themesOf };
 import starter from "../decks/starter.json";
 import afterdark from "../decks/afterdark.json";
 import office from "../decks/office.json";
@@ -34,7 +36,7 @@ export const DECKS: Deck[] = [starter as Deck, afterdark as Deck, office as Deck
 export const deckById = (id: string) => DECKS.find((d) => d.id === id);
 
 /** Every card from every deck, tagged with its deck, in the engine's shape. */
-export const ALL_CARDS: DeckCard[] = DECKS.flatMap((d) => d.cards.map((c) => ({ id: c.id, text: c.text, deck: d.id })));
+export const ALL_CARDS: DeckCard[] = DECKS.flatMap((d) => d.cards.map((c) => ({ id: c.id, text: c.text, deck: d.id, themes: themesOf(c.text) })));
 export const ALL_GROUPS: string[][] = DECKS.flatMap((d) => d.groups);
 
 /** Card ids in the Starter that everyone gets without paying. */

@@ -14,7 +14,7 @@
 import * as E from "@vulgar-acts/engine";
 import type { GameState } from "@vulgar-acts/engine";
 import { BEAT, type ClientMsg, type ServerMsg, type ActionName } from "./protocol";
-import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE } from "@vulgar-acts/decks";
+import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE, themesOf } from "@vulgar-acts/decks";
 import { handleAuth, currentAccount, accountAccess } from "./auth";
 import { handleStore } from "./store";
 import { handleHouse } from "./house";
@@ -104,7 +104,7 @@ async function route(req: Request, env: Env): Promise<Response> {
 function dealable(g: GameState) {
   const access = E.roomAccess(g);
   const free = new Set(STARTER_FREE);
-  return [...E.houseCards(g), ...ALL_CARDS.filter((c) => c.deck !== "starter" || access.starterFull || free.has(c.id))];
+  return [...E.houseCards(g).map((c) => ({ ...c, themes: themesOf(c.text) })), ...ALL_CARDS.filter((c) => c.deck !== "starter" || access.starterFull || free.has(c.id))];
 }
 
 /** An empty room is wiped after this long with no one connected. The privacy page quotes it. */
