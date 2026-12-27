@@ -68,7 +68,7 @@ curl -X POST https://vulgaracts.com/api/admin/grant \
   -d '{"email":"someone@example.com","sku":"launch"}'
 ```
 
-SKUs: `starter_full`, `afterdark`, `office`, `pop`, `patent`, `launch` (the Launch Collection: all five, kept forever), `pass` (a year of membership: grants the Launch Collection, plus every deck released during that year, all to keep). Add `"expiresAt":"2027-12-31T00:00:00Z"` to time-limit a grant. The email needn't have signed in yet; the account is created and the decks are waiting when they do.
+SKUs: `starter_full`, `afterdark` (sold on its own), `office`, `pop`, `patent`, `foulballs`, `launch` (the Launch Collection: the full Starter, Office Party, Pop Culture Trash, Patent Rejected and Foul Balls, kept forever), `pass` (a year of membership: grants the Launch Collection, plus every deck released during that year, all to keep). Add `"expiresAt":"2027-12-31T00:00:00Z"` to time-limit a grant. The email needn't have signed in yet; the account is created and the decks are waiting when they do.
 
 See who has what: `curl -H "x-admin-key: KEY" https://vulgaracts.com/api/admin/accounts`
 
@@ -88,7 +88,7 @@ See who has what: `curl -H "x-admin-key: KEY" https://vulgaracts.com/api/admin/a
 6. Test at vulgaracts.com/#store with card `4242 4242 4242 4242`, any future date, any CVC. The deck should appear on the account within seconds.
 7. Going live: flip Stripe to **Live mode**, repeat steps 2–3 with the live keys (`sk_live_…`, a new live webhook) and redeploy. Complete the business/bank details in Stripe first.
 
-Prices live in `apps/server/src/store.ts` (`CATALOG`). The founders deal (first 500 accounts get After Dark) is enforced server-side; `FOUNDERS_LIMIT` is in the same file.
+Prices live in `apps/server/src/store.ts` (`CATALOG`). The founders deal (free After Dark for the first accounts) is switched off: `FOUNDERS_LIMIT` in the same file is 0. A deck with no cards yet, and anything that includes it, can't be bought.
 
 ## 10. The native apps (Capacitor)
 

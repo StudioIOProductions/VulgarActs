@@ -54,8 +54,8 @@ export function Gate18({ text, yes, onYes, onNo }: { text: string; yes: string; 
 }
 
 /** Card styling class per deck: After Dark goes black-and-red, Office Party goes slate. */
-export const deckClass = (deck?: string | null) => deck === "afterdark" ? " dark" : deck === "office" ? " office" : deck === "pop" ? " pop" : deck?.startsWith("house:") ? " house" : "";
-export const deckMark = (deck?: string | null) => deck === "afterdark" ? "After Dark" : deck === "office" ? "Office Party" : deck === "pop" ? "Pop Culture" : deck?.startsWith("house:") ? "Custom" : "Vulgar Acts";
+export const deckClass = (deck?: string | null) => deck === "afterdark" ? " dark" : deck === "office" ? " office" : deck === "pop" ? " pop" : deck === "patent" ? " patent" : deck === "foulballs" ? " foulballs" : deck?.startsWith("house:") ? " house" : "";
+export const deckMark = (deck?: string | null) => deck === "afterdark" ? "After Dark" : deck === "office" ? "Office Party" : deck === "pop" ? "Pop Culture" : deck === "patent" ? "Patent Rejected" : deck === "foulballs" ? "Foul Balls" : deck?.startsWith("house:") ? "Custom" : "Vulgar Acts";
 
 export const Wordmark = ({ small = false }: { small?: boolean }) => {
   const letters = "VULGAR ACTS".split("");

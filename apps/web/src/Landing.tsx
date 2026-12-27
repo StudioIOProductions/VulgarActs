@@ -1,16 +1,17 @@
 /** The front door: what the game is, how it plays, the decks, and one red button. */
 import { useState } from "preact/hooks";
-import { DECK_SUMMARIES } from "@vulgar-acts/decks";
+import { DECK_SUMMARIES, UPCOMING } from "@vulgar-acts/decks";
+import { shown } from "./native";
 import { Wordmark } from "./ui";
 
 /** The decks, one at a time: the box on the left, the pitch on the right, the rest as thumbnails to click through. */
 const SHOWCASE: { id: string; title: string; art: string; rating: string; blurb: string; price: string; soon?: boolean }[] = [
-  ...DECK_SUMMARIES.map((d) => ({
+  ...shown(DECK_SUMMARIES).map((d) => ({
     id: d.id, title: d.title, art: d.art, rating: d.rating,
     blurb: d.id === "starter" ? `Comes with the game. ${d.freeCount} cards free; unlock all ${d.count} for $4.99.` : d.description,
     price: d.id === "starter" ? "Free" : `$${d.price.toFixed(2)} + main deck`,
   })),
-  { id: "patent", title: "Patent Rejected", art: "/img/box-patent.png", rating: "17+", blurb: "Inventions nobody asked for. Products that should not exist. Ideas the government turned down.", price: "$2.99 + main deck", soon: true },
+  ...UPCOMING.map((u) => ({ ...u, price: `$${u.price.toFixed(2)} + main deck`, soon: true })),
 ];
 
 function DeckShowcase({ onPlay }: { onPlay: (e: Event) => void }) {

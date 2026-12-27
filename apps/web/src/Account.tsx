@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
 import { Wordmark, Panel } from "./ui";
 import { me, startSignIn, signOut, portal, submitCode, deleteAccount, roomToReturnTo, type Me } from "./net";
-import { openExternal } from "./native";
+import { openExternal, shown } from "./native";
 import { HouseManager } from "./House";
 
 const ERRORS: Record<string, string> = {
@@ -75,7 +75,7 @@ export function Account() {
   );
 
   if (who.signedIn) {
-    const owned = DECK_SUMMARIES.filter((d) => d.id === "starter" || who.decks.includes(d.id));
+    const owned = shown(DECK_SUMMARIES).filter((d) => d.id === "starter" || who.decks.includes(d.id));
     const starter = DECK_SUMMARIES.find((d) => d.id === "starter")!;
     const passDate = who.passUntil ? new Date(who.passUntil).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
     return (

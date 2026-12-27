@@ -2,6 +2,7 @@ import type { PlayerView, Settings } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Seg, Panel, DeckTile, Gate18 } from "./ui";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
+import { shown } from "./native";
 import { useEffect, useState } from "preact/hooks";
 import { me as whoAmI } from "./net";
 import { MyHouseDecks } from "./House";
@@ -49,7 +50,7 @@ export function SettingsPanel({ view, conn }: { view: PlayerView; conn: Connecti
       <label>Decks in play</label>
       <div class="deckgrid" id="decks">
         {gate && <Gate18 text="Every card in it is explicit. Confirm everyone in the room is an adult and that nobody will be ambushed." yes="Everyone's 18+" onNo={() => setGate(null)} onYes={() => { set({ decks: gate }); setGate(null); }} />}
-        {DECK_SUMMARIES.map((d) => {
+        {shown(DECK_SUMMARIES).map((d) => {
           const on = st.decks.includes(d.id);
           const locked = !view.access.decks.includes(d.id);
           return <DeckTile key={d.id} d={d} on={on} locked={locked} starterFull={view.access.starterFull}

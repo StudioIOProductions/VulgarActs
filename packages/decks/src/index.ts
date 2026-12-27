@@ -37,6 +37,12 @@ export interface Deck {
 export const DECKS: Deck[] = [starter as Deck, afterdark as Deck, office as Deck, pop as Deck];
 export const deckById = (id: string) => DECKS.find((d) => d.id === id);
 
+/** Announced but not written yet. Each one drops off this list by itself the day its deck joins DECKS. */
+export const UPCOMING = [
+  { id: "patent", title: "Patent Rejected", blurb: "Inventions nobody asked for. Products that should not exist. Ideas the government turned down.", rating: "17+" as const, price: 2.99, art: "/img/box-patent.png", color: "#1E4FC2" },
+  { id: "foulballs", title: "Foul Balls", blurb: "Sports, but nobody's proud of it. Bad calls, worse locker rooms and injuries you can't explain to a doctor.", rating: "17+" as const, price: 2.99, art: "/img/box-foulballs.png", color: "#16783E" },
+].filter((u) => !DECKS.some((d) => d.id === u.id));
+
 /** Every card from every deck, tagged with its deck, in the engine's shape. */
 export const ALL_CARDS: DeckCard[] = DECKS.flatMap((d) => d.cards.map((c) => ({ id: c.id, text: c.text, deck: d.id, themes: themesOf(c.text) })));
 export const ALL_GROUPS: string[][] = DECKS.flatMap((d) => d.groups);

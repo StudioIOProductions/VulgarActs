@@ -4,6 +4,10 @@ import { Capacitor } from "@capacitor/core";
 export const isNative = () => Capacitor.isNativePlatform();
 export const platform = () => Capacitor.getPlatform() as "web" | "ios" | "android";
 
+/** The first app version ships without After Dark: it stays on the website until this list is emptied. */
+const NOT_IN_APP = ["afterdark"];
+export const shown = <T extends { id: string }>(decks: T[]): T[] => (isNative() ? decks.filter((d) => !NOT_IN_APP.includes(d.id)) : decks);
+
 /** The apps' sign-in, kept in the phone's own app storage: it survives restarts, updates and iOS clearing web data. */
 let token = "";
 export const appToken = () => token;

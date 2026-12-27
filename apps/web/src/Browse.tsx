@@ -2,6 +2,7 @@
 import { useState, useEffect } from "preact/hooks";
 import { me } from "./net";
 import { DECKS } from "@vulgar-acts/decks";
+import { shown } from "./native";
 import { Wordmark, Panel, deckClass } from "./ui";
 
 const shuffle = (n: number) => {
@@ -42,7 +43,7 @@ export function Browse() {
   return (
     <>
       <div class="row between"><Wordmark small /><span class="pill">Just the cards</span></div>
-      <div class="row">{DECKS.map((d) => <button key={d.id} class={deckId === d.id ? "yellow" : ""} onClick={() => pick(d.id)}>{d.title}{d.rating === "18+" ? " · 18+" : ""}</button>)}</div>
+      <div class="row">{shown(DECKS).map((d) => <button key={d.id} class={deckId === d.id ? "yellow" : ""} onClick={() => pick(d.id)}>{d.title}{d.rating === "18+" ? " · 18+" : ""}</button>)}</div>
       {gate && <div class="gate18"><h3>After Dark is 18+</h3><p>Every card in it is explicit.</p><div class="row"><button onClick={() => setGate(false)}>Not tonight</button><button class="primary" onClick={() => { setAdult(true); try { localStorage.setItem("va_adult", "1"); } catch {} setGate(false); open("afterdark"); }}>I'm 18+</button></div></div>}
       {card
         ? <div class={"bigcard" + deckClass(deck.id)} onClick={next}>{card.text}</div>

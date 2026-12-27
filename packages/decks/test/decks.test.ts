@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { blockedText } from "@vulgar-acts/engine";
-import { DECKS, ALL_CARDS, ALL_GROUPS, deckById, STARTER_FREE, themesOf } from "../src/index";
+import { UPCOMING, DECKS, ALL_CARDS, ALL_GROUPS, deckById, STARTER_FREE, themesOf } from "../src/index";
 
 describe("decks", () => {
+  it("only lists a deck as coming soon until it has cards", () => UPCOMING.forEach((u) => expect(deckById(u.id)).toBeUndefined()));
   it("ships Starter, After Dark, Office Party and Pop Culture Trash with the expected sizes", () => {
     expect(deckById("starter")!.cards.length).toBe(286);
     expect(deckById("afterdark")!.cards.length).toBe(67);

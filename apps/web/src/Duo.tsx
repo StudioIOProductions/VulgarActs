@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "preact/hooks";
 import { ALL_CARDS, ALL_GROUPS, DECK_SUMMARIES, STARTER_FREE } from "@vulgar-acts/decks";
+import { shown } from "./native";
 import { shuffle, ROUNDS, Spread, themeCaps, blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 import { Wordmark, Avatar, Seg, Panel, AVATAR_COUNT, deckClass, DeckTile, Gate18 } from "./ui";
 import { me } from "./net";
@@ -93,7 +94,7 @@ function DuoSetup({ onStart }: { onStart: (g: Game) => void }) {
         <label>Turn timer</label>
         <Seg id="duo-timer" value={timer} options={[30, 45, 60].map((v) => ({ v, label: `${v} s` }))} onChange={setTimer} />
         <label>Decks</label>
-        <div class="deckgrid">{gate && <Gate18 text="Every card in it is explicit. Just checking you're both adults." yes="We're 18+" onNo={() => setGate(null)} onYes={() => { setDecks(gate); setGate(null); }} />}{DECK_SUMMARIES.map((d) => { const on = decks.includes(d.id); const locked = d.id !== "starter" && !access.decks.includes(d.id); return <DeckTile key={d.id} d={d} on={on} locked={locked} starterFull={access.starterFull} onToggle={() => toggleDeck(d.id)} onLocked={() => setLockedNote(d.title)} />; })}</div>
+        <div class="deckgrid">{gate && <Gate18 text="Every card in it is explicit. Just checking you're both adults." yes="We're 18+" onNo={() => setGate(null)} onYes={() => { setDecks(gate); setGate(null); }} />}{shown(DECK_SUMMARIES).map((d) => { const on = decks.includes(d.id); const locked = d.id !== "starter" && !access.decks.includes(d.id); return <DeckTile key={d.id} d={d} on={on} locked={locked} starterFull={access.starterFull} onToggle={() => toggleDeck(d.id)} onLocked={() => setLockedNote(d.title)} />; })}</div>
         {lockedNote && <p class="small ink"><b>{lockedNote}</b> is locked. <a href="#account">Sign in</a> on this phone if you own it. <a href="#" onClick={(e) => { e.preventDefault(); setLockedNote(""); }}>OK</a></p>}
       </Panel>
       <Panel title="Add your own cards">

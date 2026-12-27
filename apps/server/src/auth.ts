@@ -53,7 +53,7 @@ export async function currentAccount(req: Request, env: Env): Promise<{ id: stri
  * "pass" = the yearly Pass (expires). It is sold on top of the Launch Collection, and decks released
  * while it was active (pass_periods) stay with the member for good.
  */
-export const LAUNCH_SET = ["starter_full", "afterdark", "office", "pop", "patent"];
+export const LAUNCH_SET = ["starter_full", "office", "pop", "patent", "foulballs"];
 export const ALL_DECK_SKUS = () => DECK_SUMMARIES.filter((d) => d.id !== "starter").map((d) => d.id);
 
 export interface AccountAccess { decks: string[]; starterFull: boolean; skus: string[]; passUntil: string | null }
@@ -228,7 +228,7 @@ export async function handleAuth(req: Request, env: Env, url: URL): Promise<Resp
     if (!env.ADMIN_KEY || req.headers.get("x-admin-key") !== env.ADMIN_KEY) return json({ error: "nope" }, 403);
     if (url.pathname === "/api/admin/grant" && req.method === "POST") {
       const b = (await req.json().catch(() => ({}))) as { email?: string; sku?: string; expiresAt?: string };
-      const valid = ["launch", "pass", ...LAUNCH_SET, ...ALL_DECK_SKUS()];
+      const valid = [...new Set(["launch", "pass", ...LAUNCH_SET, ...ALL_DECK_SKUS()])];
       if (!b.email || !validEmail(normEmail(b.email))) return json({ error: "email?" }, 400);
       if (!b.sku || !valid.includes(b.sku)) return json({ error: `sku must be one of ${valid.join(", ")}` }, 400);
       const id = await findOrCreateAccount(env, b.email);

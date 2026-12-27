@@ -10,28 +10,32 @@
  * No Stripe SDK: the Worker talks to Stripe's REST API with fetch, form-encoded.
  */
 import type { Env } from "./index";
+import { UPCOMING } from "@vulgar-acts/decks";
 import { currentAccount, grant, accountAccess, LAUNCH_SET } from "./auth";
 
-export const FOUNDERS_LIMIT = 500;
+export const FOUNDERS_LIMIT = 0; // closed: After Dark is sold on its own. Raise it to run the giveaway again.
 export const FOUNDERS_SKU = "afterdark";
 
 /** Everything for sale. Prices in cents, the same on the website and in the apps. The Pass is the one subscription. */
 export const CATALOG: Record<string, { name: string; cents: number; recurring?: "year"; description: string }> = {
   starter_full: { name: "Vulgar Acts — Full Starter", cents: 499, description: "All 286 Starter cards. One time." },
-  afterdark: { name: "Vulgar Acts — After Dark", cents: 299, description: "The 18+ deck. One time." },
+  afterdark: { name: "Vulgar Acts — After Dark", cents: 299, description: "The 18+ deck, sold on its own. One time." },
   office: { name: "Vulgar Acts — Office Party", cents: 299, description: "One time." },
   pop: { name: "Vulgar Acts — Pop Culture Trash", cents: 299, description: "One time." },
   patent: { name: "Vulgar Acts — Patent Rejected", cents: 299, description: "One time." },
-  launch: { name: "Vulgar Acts — Launch Collection", cents: 1499, description: "Full Starter + After Dark + Office Party + Pop Culture Trash + Patent Rejected. Yours forever." },
+  foulballs: { name: "Vulgar Acts — Foul Balls", cents: 299, description: "One time." },
+  launch: { name: "Vulgar Acts — Launch Collection", cents: 1499, description: "Full Starter + Office Party + Pop Culture Trash + Patent Rejected + Foul Balls. Yours forever." },
   pass: { name: "Vulgar Acts Pass", cents: 999, recurring: "year", description: "Every new deck released while you're a member, yours to keep." },
 };
 /** First-ever year of the Pass. App stores only allow a first year that is cheaper than the renewal, so it's built this way round everywhere. */
 export const PASS_FIRST_YEAR = 499;
 /** The Pass stays off sale until PASS_ON_SALE = "1" is set in wrangler.toml. */
-const passOpen = (env: Env) => env.PASS_ON_SALE === "1";
+const passOpen = (env: Env) => env.PASS_ON_SALE === "1" && !notReady("pass");
 
 /** Expansions build on the main deck: someone without it buys both in one checkout. */
-const EXPANSIONS = LAUNCH_SET.filter((k) => k !== "starter_full");
+const EXPANSIONS = [...LAUNCH_SET.filter((k) => k !== "starter_full"), "afterdark"];
+/** Never take money for cards that don't exist: a deck with no cards yet can't be bought, nor can anything that includes it. */
+const notReady = (sku: string) => UPCOMING.some((u) => u.id === sku) || ((sku === "launch" || sku === "pass") && UPCOMING.some((u) => LAUNCH_SET.includes(u.id)));
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
@@ -105,6 +109,7 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
     const item = sku ? CATALOG[sku] : undefined;
     if (!sku || !item) return json({ error: "unknown sku" }, 400);
     if (sku === "pass" && !passOpen(env)) return json({ error: "The Pass isn't on sale yet." }, 409);
+    if (notReady(sku)) return json({ error: "Coming soon. That isn't on sale yet." }, 409);
     const access = await accountAccess(acct.id, env);
     if (access.skus.includes(sku) || (sku === "launch" && LAUNCH_SET.every((k) => access.skus.includes(k)))) return json({ error: "You already own that." }, 409);
     const withMain = EXPANSIONS.includes(sku) && !access.starterFull;
