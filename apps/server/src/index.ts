@@ -316,7 +316,7 @@ export class Room {
   }
 
   private trackTransition(before: GameState, after: GameState, action: string) {
-    if (before.phase !== "round" && after.phase === "round" && before.phase === "pick") this.track("game_started", { bowl: after.bowl.length });
+    if (before.phase !== "round" && after.phase === "round" && before.phase === "pick") this.track("game_started", { game_number: after.gameNo ?? 1, full_deck: E.roomAccess(after).starterFull, bowl: after.bowl.length });
     if (action === "settings" && JSON.stringify(before.settings.decks) !== JSON.stringify(after.settings.decks)) this.track("decks_changed");
     if (before.phase === "turn" && after.phase === "turnend" && after.turn) {
       const t = after.turn;
@@ -324,7 +324,8 @@ export class Room {
         skipped_cards: after.bowl.filter((c, i) => !c.custom && !E.isHouse(c.deck) && c.skips > 0 && !t.got.includes(i)).map((c) => c.text).slice(0, 20) });
     }
     if (before.phase !== "final" && after.phase === "final") {
-      this.track("game_finished", { skipped: after.bowl.filter((c) => !c.custom && !E.isHouse(c.deck) && c.skips > 0).map((c) => ({ text: c.text, skips: c.skips, deck: c.deck })) });
+      const r = E.recap(after);
+      this.track("game_finished", { game_number: r.game, main_dealt: r.dealt, main_repeats: r.repeats, full_deck: E.roomAccess(after).starterFull, custom_cards: after.bowl.filter((c) => c.custom).length, skipped: after.bowl.filter((c) => !c.custom && !E.isHouse(c.deck) && c.skips > 0).map((c) => ({ text: c.text, skips: c.skips, deck: c.deck })) });
     }
   }
 

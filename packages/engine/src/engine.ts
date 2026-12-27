@@ -342,6 +342,9 @@ export function deal(s: GameState, allCards: DeckCard[], groups: string[][], ctx
     next.players[p.id].swaps = 0;
   }
   next.spare = order;
+  next.gameNo = (s.gameNo ?? 0) + 1;
+  next.shown = [];
+  noteShown(next, players.flatMap((p) => next.players[p.id].hand));
 
   if (s.settings.mode === "teams") {
     const ids = shuffle(players.map((p) => p.id), ctx.random);
@@ -406,6 +409,7 @@ export function redrawHand(s: GameState, pid: string, keep: number[] = []): Game
   const fresh = next.spare.splice(0, out.length);
   out.forEach((slot, k) => { next.spare.push(me.hand[slot]); me.hand[slot] = fresh[k]; });
   me.swaps = (p.swaps ?? 0) + 1;
+  noteShown(next, fresh);
   return next;
 }
 
@@ -771,6 +775,20 @@ export function declareSuddenDeath(s: GameState, team: 0 | 1): GameState {
 }
 
 /** Same room, same players, fresh bowl: back to the lobby keeping names and settings. */
+/** What the main deck looked like this game: how many of its cards came up, and how many of those this room had seen in earlier games. */
+export interface Recap { game: number; dealt: number; repeats: number }
+
+function noteShown(next: GameState, idx: number[]): void {
+  next.shown = [...new Set([...(next.shown ?? []), ...idx.map((i) => next.cards[i]).filter((c) => !isHouse(c.deck)).map((c) => c.id)])];
+}
+
+export function recap(s: GameState): Recap {
+  const main = new Set(s.cards.filter((c) => c.deck === "starter").map((c) => c.id));
+  const dealt = (s.shown ?? []).filter((id) => main.has(id));
+  const before = new Set(s.seenBefore ?? []);
+  return { game: s.gameNo ?? 1, dealt: dealt.length, repeats: dealt.filter((id) => before.has(id)).length };
+}
+
 export function playAgain(s: GameState): GameState {
   requirePhase(s, "final");
   const next = clone(s);
@@ -778,6 +796,8 @@ export function playAgain(s: GameState): GameState {
   for (const p of Object.values(next.players)) {
     p.hand = []; p.locked = false; p.picks = []; p.swaps = 0; p.lateJoiner = false;
   }
+  next.seenBefore = [...new Set([...(s.seenBefore ?? []), ...(s.shown ?? [])])];
+  next.shown = [];
   next.cards = []; next.spare = []; next.bowl = []; next.pool = []; next.round = 0;
   next.teams = null; next.turn = null; next.pts = {}; next.given = {}; next.order = []; next.orderIdx = 0;
   next.turnsGiven = [0, 0]; next.suddenDeathWinner = null;
@@ -832,6 +852,7 @@ export interface PlayerView {
     canPause: boolean;
   };
   awards: Awards | null;
+  recap: Recap | null;
 }
 
 export function viewFor(s: GameState, pid: string): PlayerView {
@@ -872,5 +893,6 @@ export function viewFor(s: GameState, pid: string): PlayerView {
         }
       : null,
     awards: s.phase === "final" ? awards(s) : null,
+    recap: s.phase === "final" ? recap(s) : null,
   };
 }

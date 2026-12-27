@@ -117,6 +117,11 @@ export interface GameState {
   settings: Settings;
   /** Absent in rooms created before saved decks existed. */
   house?: HouseDeck[];
+  /** Built-in card ids put in front of players this game, and in this room's earlier games. For the honest repeat count. */
+  shown?: string[];
+  seenBefore?: string[];
+  /** Which game this is for the room, from 1. */
+  gameNo?: number;
   players: Record<string, Player>;
   cards: DeckCard[]; // dealable cards for this game, after variant filtering
   spare: number[]; // undealt card indexes, for redraws

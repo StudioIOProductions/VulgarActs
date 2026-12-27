@@ -4,6 +4,25 @@ import type { Connection } from "./net";
 import { Avatar, Panel } from "./ui";
 import { Scoreboard } from "./Turn";
 import { SavePrompt } from "./House";
+import { DECK_SUMMARIES } from "@vulgar-acts/decks";
+
+/**
+ * Shown when nobody in the room owns the main deck. Every number is this room's own: repeats are main-deck
+ * cards dealt or swapped in this game that this room had already been shown in an earlier one.
+ */
+function Offer({ view, tv, customs }: { view: PlayerView; tv: boolean; customs: number }) {
+  const main = DECK_SUMMARIES.find((d) => d.id === "starter")!;
+  const more = main.count - main.freeCount;
+  const r = view.recap;
+  const seen = r && r.repeats > 0 ? r : null;
+  return (
+    <div class="nudge">
+      <b>{seen ? `${seen.repeats} of the ${seen.dealt} main deck cards this game were repeats.` : `That was the free deck: ${main.freeCount} of ${main.count} cards.`}</b>{" "}
+      The full main deck adds {more} new ones{customs > 0 ? " and saves the cards you wrote" : ""}. $4.99, one time.{" "}
+      {tv ? <span>Get it at <b>vulgaracts.com/#store</b>.</span> : <span><a href="#store">Get the main deck</a> or <a href="#store">see all the decks</a>.</span>}
+    </div>
+  );
+}
 
 export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn: Connection; tv?: boolean }) {
   const a = view.awards!;
@@ -26,9 +45,7 @@ export function FinalScreen({ view, conn, tv = false }: { view: PlayerView; conn
       <Scoreboard view={view} />
       {!tv && a.customs.length > 0 && <SavePrompt room={view.code} cards={a.customs.map((c) => c.text)} />}
       {!view.access.starterFull && (
-        <div class="nudge">
-          <b>That was the free Starter — 120 of 286 cards.</b> {tv ? <span>Unlock the rest at <b>vulgaracts.com/#store</b> · $4.99, one time.</span> : <span><a href="#store">Unlock all 286</a> · $4.99, one time. Or grab the <a href="#store">Launch Collection</a>: five decks, $14.99.</span>}
-        </div>
+        <Offer view={view} tv={tv} customs={a.customs.length} />
       )}
     </>
   );

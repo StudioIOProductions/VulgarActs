@@ -125,7 +125,7 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
   if (url.pathname === "/api/stripe/webhook" && req.method === "POST") {
     const payload = await req.text();
     if (!(await verifyStripeSignature(payload, req.headers.get("stripe-signature") ?? "", env.STRIPE_WEBHOOK_SECRET ?? ""))) return json({ error: "bad signature" }, 400);
-    const event = JSON.parse(payload) as { id: string; type: string; data: { object: any } };
+    const event = JSON.parse(payload) as { id: string; type: string; livemode?: boolean; data: { object: any } };
     const seen = await env.DB.prepare("SELECT 1 FROM purchases WHERE id = ?").bind(event.id).first();
     if (seen) return json({ ok: true, dup: true });
     const o = event.data.object;
@@ -142,6 +142,11 @@ export async function handleStore(req: Request, env: Env, url: URL): Promise<Res
           await grant(env, accountId, sku, `stripe:${o.id}`);
         }
         await env.DB.prepare("INSERT INTO purchases (id, account_id, sku, stripe_ref, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(event.id, accountId, o.metadata?.with_main ? `starter_full+${sku}` : sku, o.subscription ?? o.id, o.amount_total ?? null, new Date().toISOString()).run();
+        // For "how many groups end up buying": what and how much, never who.
+        if (env.POSTHOG_KEY) {
+          const body = JSON.stringify({ api_key: env.POSTHOG_KEY, event: "purchase", distinct_id: "store:" + crypto.randomUUID(), properties: { sku, with_main: !!o.metadata?.with_main, cents: o.amount_total ?? null, test: !event.livemode } });
+          await fetch((env.POSTHOG_HOST ?? "https://us.i.posthog.com") + "/i/v0/e/", { method: "POST", headers: { "content-type": "application/json" }, body }).catch(() => {});
+        }
       }
     }
 

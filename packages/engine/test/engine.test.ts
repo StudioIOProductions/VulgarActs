@@ -752,6 +752,29 @@ describe("standing in for the host", () => {
   });
 });
 
+describe("repeat count", () => {
+  const play = (s: GameState, seed: number) => {
+    s = E.deal(s, CARDS, [], ctx(1, seed));
+    const first = Object.values(s.players).flatMap((p) => p.hand.map((i) => s.cards[i].id));
+    s = E.redrawHand(s, "p1", [0, 1, 2]);
+    const swapped = s.players.p1.hand.slice(3).map((i) => s.cards[i].id);
+    return { s: { ...s, phase: "final" as const }, ids: new Set([...first, ...swapped]) };
+  };
+  it("counts exactly the cards this room saw in an earlier game, swaps included", () => {
+    const one = play(lobby(6), 3);
+    expect(E.recap(one.s)).toEqual({ game: 1, dealt: one.ids.size, repeats: 0 });
+    const two = play(E.playAgain(one.s), 8);
+    const both = [...two.ids].filter((id) => one.ids.has(id)).length;
+    expect(both).toBeGreaterThan(0);
+    expect(E.recap(two.s)).toEqual({ game: 2, dealt: two.ids.size, repeats: both });
+  });
+  it("leaves saved custom cards out", () => {
+    let s = E.bringHouse(lobby(), "p2", { id: "abc-1", name: "Lake", cards: ["one", "two", "three"] });
+    s = E.deal(s, [...E.houseCards(s), ...CARDS], [], ctx());
+    expect(s.shown!.some((id) => id.startsWith("house"))).toBe(false);
+  });
+});
+
 describe("saved custom decks", () => {
   const deck = { id: "abc-1", name: " Lake House ", cards: ["Dave's boat", "dave's boat", "  ", "The raccoon incident", "x".repeat(60)] };
   it("tidies names and cards", () => {
