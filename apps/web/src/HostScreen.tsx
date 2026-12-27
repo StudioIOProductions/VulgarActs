@@ -32,13 +32,52 @@ const EMPTY = [
 ];
 type P = PlayerView["players"][number];
 
+/* ---------- motion ----------
+ * All CSS transforms, so weak TV sticks can manage it. Reactions carry the show (a hop for a right guess,
+ * nerves in the last ten seconds); everything else is a slow sway. The clock never moves. If the device
+ * can't keep up, the constant motion turns itself off and the reactions stay.
+ */
+let calm = false;
+/** Watch the frame rate for a couple of seconds; true once this device has proved too slow. */
+function useCalm(): boolean {
+  const [c, setC] = useState(calm);
+  useEffect(() => {
+    if (calm) return;
+    let n = 0, t0 = 0, id = 0;
+    const step = (t: number) => {
+      if (document.hidden) { n = 0; t0 = 0; }
+      else if (!t0) t0 = t;
+      else { n++; if (t - t0 > 2500) { if (n / ((t - t0) / 1000) < 24) { calm = true; setC(true); return; } n = 0; t0 = t; } }
+      id = requestAnimationFrame(step);
+    };
+    const wait = setTimeout(() => { id = requestAnimationFrame(step); }, 1500); // loading a page is always slow
+    return () => { clearTimeout(wait); cancelAnimationFrame(id); };
+  }, []);
+  return c;
+}
+/** Goes up by one each time `value` rises; used to replay a CSS animation. */
+function useRises(value: number): number {
+  const last = useRef(value), n = useRef(0);
+  if (value > last.current) n.current++;
+  last.current = value;
+  return n.current;
+}
+const replay = (name: string, n: number) => (n ? ` ${name}-${n % 2 ? "a" : "b"}` : "");
+/** Every character leans its own way, and always the same way. */
+const TILT = [-6, 5, -4, 7, -7, 4, 6, -5, 5, -6, 7, -4, -5, 6, -7, 4];
+
+const CONFETTI = Array.from({ length: 36 }, (_, i) => ({ left: (i * 37) % 100, delay: -((i * 53) % 40) / 10, dur: 3 + ((i * 29) % 20) / 10, size: 18 + ((i * 7) % 16), color: ["#F7E020", "#FFFDF5", "#1BA3D6", "#E3261D", "#121212"][i % 5] }));
+const Confetti = () => <div class="t-confetti">{CONFETTI.map((c, i) => <i key={i} style={{ left: c.left + "%", width: c.size, height: c.size * 0.6, background: c.color, animationDelay: c.delay + "s", animationDuration: c.dur + "s" }} />)}</div>;
+
 /** Scale the 1920 x 1080 stage to the window and centre it. */
 function Stage({ children, burst = "" }: { children: ComponentChildren; burst?: string }) {
+  const slow = useCalm();
   const fit = () => { const w = innerWidth, h = innerHeight, k = Math.min(w / 1920, h / 1080); return { k, x: (w - 1920 * k) / 2, y: (h - 1080 * k) / 2, tall: h > w * 1.1 }; };
   const [f, setF] = useState(fit);
   useEffect(() => { const r = () => setF(fit()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   return (
-    <div class={"t-back " + burst} onClick={unlock}>
+    <div class={"t-back " + burst + (slow ? " calm" : "")} onClick={unlock}>
+      {burst && <div class="t-rays" />}
       <div class="t-stage" style={{ transform: `translate(${f.x}px, ${f.y}px) scale(${f.k})` }}>{children}</div>
       {f.tall && <div class="t-turn">Turn this screen sideways</div>}
     </div>
@@ -53,25 +92,46 @@ export function OpenTv() {
   return <Stage><div class="t-center"><Wordmark /><div class="t-h2 t-white">{err ? "Can't reach the game" : "Opening a room…"}</div>{err && <button class="t-btn red" onClick={go}>Try again</button>}</div></Stage>;
 }
 
-/** One character with a name tag. */
-function Guy({ p, size, font = 26, tone = "", note }: { p: P; size: number; font?: number; tone?: string; note?: string }) {
+/** A character that leans, sways, and hops when `hops` goes up. */
+function Body({ n, size, hops = 0, i = 0 }: { n: number; size: number; hops?: number; i?: number }) {
   return (
-    <div class={"t-guy " + tone + (p.connected ? "" : " away")}>
-      <Avatar n={p.avatar} size={size} />
+    <span class={"t-body" + replay("hop", hops)} style={{ animationDelay: `${i * 0.06}s` }}>
+      <span class="t-sway" style={{ "--tilt": `${TILT[n % TILT.length]}deg`, animationDelay: `${-n * 0.7}s` } as any}><Avatar n={n} size={size} /></span>
+    </span>
+  );
+}
+
+/** One character with a name tag. */
+function Guy({ p, size, font = 26, tone = "", note, hops = 0, i = 0, pts = 0 }: { p: P; size: number; font?: number; tone?: string; note?: string; hops?: number; i?: number; pts?: number }) {
+  const own = useRises(pts); // free-for-all: hop when it's your point
+  return (
+    <div class={"t-guy " + tone + (p.connected ? "" : " away")} style={{ animationDelay: `${i * 0.05}s` }}>
+      <Body n={p.avatar} size={size} hops={hops + own} i={i} />
       <span class="t-name" style={{ fontSize: font }}>{p.name}{note ? ` ${note}` : ""}</span>
     </div>
   );
 }
 
 /** A row of characters, or two rows once there are too many to read across a room. */
-function Crew({ people, width, big = 160, tone, note }: { people: P[]; width: number; big?: number; tone?: (p: P) => string; note?: (p: P) => string }) {
+function Crew({ people, width, big = 160, tone, note, hops, pts }: { people: P[]; width: number; big?: number; tone?: (p: P) => string; note?: (p: P) => string; hops?: number; pts?: (p: P) => number }) {
   const rows = people.length > 6 ? 2 : 1;
   const per = Math.max(1, Math.ceil(people.length / rows));
   const cell = Math.min(width / per, big * 1.45);
   const size = Math.min(rows === 2 ? big * 0.55 : big, cell - 14);
   return (
     <div class="t-crew" style={{ gridTemplateColumns: `repeat(${per}, ${Math.floor(cell)}px)` }}>
-      {people.map((p) => <Guy key={p.id} p={p} size={size} font={rows === 2 || per > 4 ? 24 : 28} tone={tone?.(p)} note={note?.(p)} />)}
+      {people.map((p, i) => <Guy key={p.id} i={i} hops={hops} pts={pts?.(p)} p={p} size={size} font={rows === 2 || per > 4 ? 24 : 28} tone={tone?.(p)} note={note?.(p)} />)}
+    </div>
+  );
+}
+
+/** One team's box. Everyone in it hops, and the score bumps, when it goes up. */
+function TeamBox({ t, i, people, tone, note }: { t: { name: string; pts: number }; i: number; people: P[]; tone?: (p: P) => string; note?: (p: P) => string }) {
+  const up = useRises(t.pts);
+  return (
+    <div class={"t-team " + (i ? "y" : "r")}>
+      <div class="t-teamhead"><span>{t.name}</span><b class={"t-pts" + replay("bump", up)}>{t.pts}</b></div>
+      <Crew people={people} width={810} tone={tone} note={note} hops={up} />
     </div>
   );
 }
@@ -80,15 +140,12 @@ function Crew({ people, width, big = 160, tone, note }: { people: P[]; width: nu
 function Teams({ view, tone, note }: { view: PlayerView; tone?: (p: P) => string; note?: (p: P) => string }) {
   if (!view.teams) {
     const ranked = [...view.players].sort((a, b) => (view.pts[b.id] ?? 0) - (view.pts[a.id] ?? 0));
-    return <div class="t-teams one"><div class="t-team paper"><Crew people={ranked} width={1740} big={190} tone={tone} note={(p) => note?.(p) ?? String(view.pts[p.id] ?? 0)} /></div></div>;
+    return <div class="t-teams one"><div class="t-team paper"><Crew people={ranked} width={1740} big={190} pts={(p) => view.pts[p.id] ?? 0} tone={tone} note={(p) => note?.(p) ?? String(view.pts[p.id] ?? 0)} /></div></div>;
   }
   return (
     <div class="t-teams">
       {view.teams.map((t, i) => (
-        <div key={i} class={"t-team " + (i ? "y" : "r")}>
-          <div class="t-teamhead"><span>{t.name}</span><b>{t.pts}</b></div>
-          <Crew people={t.members.flatMap((id) => view.players.filter((p) => p.id === id))} width={810} tone={tone} note={note} />
-        </div>
+        <TeamBox key={i} t={t} i={i} people={t.members.flatMap((id) => view.players.filter((p) => p.id === id))} tone={tone} note={note} />
       ))}
     </div>
   );
@@ -197,7 +254,7 @@ function TurnTV({ view, conn, top }: Props) {
   const t = view.turn!;
   const giver = view.players.find((p) => p.id === t.giver);
   const secs = useSecondsLeft(view, conn);
-  useBuzzShake(conn, ".t-main");
+  useBuzzShake(conn, ".t-face"); // the giver flinches; the clock stays still
   const lastTick = useRef(-1);
   useEffect(() => { if (t.status === "live" && secs <= 10 && secs > 0 && secs !== lastTick.current) { lastTick.current = secs; sfx.tick(); } }, [secs, t.status]);
   const gone = giver && !giver.connected;
@@ -206,7 +263,7 @@ function TurnTV({ view, conn, top }: Props) {
     <Stage>
       {top(`Round ${view.round + 1} · ${ROUND_NAMES[view.round]}`)}
       <div class="t-main t-turnbox">
-        <Avatar n={giver?.avatar ?? 0} size={310} />
+        <div class={"t-face" + (t.status === "live" && secs <= 10 ? " nerves" : "")}><Body n={giver?.avatar ?? 0} size={310} /></div>
         <div class="t-who">
           <div class="t-h3 t-mute">{t.status === "ready" ? "Up next" : t.status === "paused" ? (t.pausedBy === "away" ? "Clock stopped" : "Paused") : "Giving clues"}</div>
           <div class="t-giver" style={{ fontSize: (giver?.name.length ?? 0) > 9 ? 100 : 150 }}>{giver?.name}</div>
@@ -216,7 +273,7 @@ function TurnTV({ view, conn, top }: Props) {
         </div>
         <div class={"t-clock" + (t.status === "paused" ? " dim" : "") + (t.status === "live" && secs <= 10 ? " hot" : "")}>{t.status === "ready" ? view.settings.timerSec : secs}</div>
       </div>
-      <Teams view={view} tone={(p) => (p.id === t.giver ? "up" : "")} />
+      <Teams view={view} tone={(p) => (p.id === t.giver ? "up" + (t.status === "live" && secs <= 10 ? " nerves" : "") : "")} />
     </Stage>
   );
 }
@@ -233,11 +290,11 @@ function TurnEndTV({ view, conn, top }: Props) {
     <Stage>
       {top(`Round ${view.round + 1} · ${ROUND_NAMES[view.round]}`)}
       <div class="t-main t-sum">
-        <div class="t-sumhead"><Avatar n={giver?.avatar ?? 0} size={170} />
+        <div class="t-sumhead"><Body n={giver?.avatar ?? 0} size={170} />
           <div><div class="t-h3 t-mute">{t.why === "empty" ? "Bowl empty!" : t.why === "buzzed" ? "Buzzed out!" : "Time!"}</div><div class="t-h1">{giver?.name} got {t.gotCount}</div>{t.bonus > 0 && <div class="t-h3">+{t.bonus} giver bonus</div>}</div>
           <button class="t-btn red" onClick={() => conn.action("continue")}>{over ? (last ? "Final scores" : "Next round") : `Next${left > 0 ? ` (${left})` : ""}`}</button>
         </div>
-        <div class="t-got">{t.got.slice(0, 9).map((c, i) => <span key={i}>{c.text}</span>)}{t.got.length > 9 && <span>+{t.got.length - 9} more</span>}{!t.got.length && <span>Nothing this time. Brutal.</span>}</div>
+        <div class="t-got">{t.got.slice(0, 9).map((c, i) => <span key={i} style={{ animationDelay: `${i * 0.035}s` }}>{c.text}</span>)}{t.got.length > 9 && <span>+{t.got.length - 9} more</span>}{!t.got.length && <span>Nothing this time. Brutal.</span>}</div>
       </div>
       <Teams view={view} />
     </Stage>
@@ -263,7 +320,7 @@ function FinalTV({ view, conn, top }: Props) {
   );
   const headline = !view.teams && winners.length > 1 ? "It's a draw!" : `${a.winner} win${view.teams && /s$/i.test(a.winner) ? "" : "s"}!`;
   if (left > 0) return (
-    <Stage burst={burst}>{top("Game over")}
+    <Stage burst={burst}><Confetti />{top("Game over")}
       <div class="t-shout" style={{ fontSize: headline.length > 16 ? 160 : 240 }}>{headline}</div>
       <div class="t-winners"><Crew people={winners} width={1700} big={winners.length > 4 ? 250 : 340} /></div>
       <div class="t-winrow">

@@ -284,7 +284,9 @@ select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var
 
 /* ---------- the TV (HostScreen.tsx): a 1920 x 1080 stage, scaled ---------- */
 .t-back{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;background:var(--cyan);background-image:radial-gradient(var(--cyan-dot) 1.4px,transparent 1.6px);background-size:14px 14px}
-.t-back.red,.t-back.yellow,.t-back.cyan{background-size:auto;background-image:repeating-conic-gradient(from 0deg at 50% 60%,rgba(0,0,0,.12) 0 7.5deg,transparent 7.5deg 15deg)}
+.t-back.red,.t-back.yellow,.t-back.cyan{background-image:none}
+.t-rays{position:absolute;left:50%;top:58%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(rgba(0,0,0,.14) 0 7.5deg,transparent 7.5deg 15deg);animation:t-spin 40s linear infinite;will-change:transform}
+@keyframes t-spin{to{transform:rotate(360deg)}}
 .t-back.red{background-color:var(--red)}.t-back.yellow{background-color:var(--yellow)}
 .t-stage{position:absolute;top:0;left:0;width:1920px;height:1080px;padding:44px 56px 50px;transform-origin:0 0;display:flex;flex-direction:column;font-family:var(--display);text-transform:uppercase;color:var(--ink);line-height:1.05}
 .t-turn{position:absolute;top:0;left:0;right:0;bottom:0;background:var(--yellow);color:var(--ink);display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--display);font-size:44px;text-transform:uppercase;padding:30px}
@@ -300,20 +302,20 @@ select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var
 .t-guy{display:flex;flex-direction:column;align-items:center;min-width:0;justify-self:center;max-width:100%}
 .t-name{font-family:var(--body);font-weight:700;text-transform:none;background:var(--paper);color:var(--ink);border:3px solid var(--ink);padding:1px 12px;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
 .t-guy.wait .avatar{filter:grayscale(1);opacity:.45}.t-guy.away .avatar{opacity:.35}.t-guy.ok .t-name{background:var(--ink);color:var(--yellow)}
-.t-guy.up .avatar{transform:translateY(-8px) scale(1.14);animation:t-bob 1s ease-in-out infinite}.t-guy.up .t-name{background:var(--ink);color:var(--yellow)}
-@keyframes t-bob{50%{transform:translateY(-20px) scale(1.14)}}@keyframes t-pop{from{transform:scale(.2)}70%{transform:scale(1.12)}}
+.t-guy.up .avatar{transform:translateY(-8px) scale(1.14)}.t-guy.up .t-name{background:var(--ink);color:var(--yellow)}
+@keyframes t-pop{from{transform:translateY(-60px) scale(.2)}60%{transform:translateY(8px) scale(1.12,.92)}}
 .t-crew{display:grid;justify-content:center;align-items:end;grid-row-gap:10px}
 .t-join{display:grid;grid-template-columns:580px 1fr;grid-column-gap:52px;height:580px;flex:none}
 .t-qr{background:var(--paper);border:8px solid var(--ink);box-shadow:14px 14px 0 var(--ink);padding:16px;display:flex;align-items:center;justify-content:center}.t-qr canvas{width:532px!important;height:532px!important;border:0;box-shadow:none}
 .t-codebox{display:flex;flex-direction:column}.t-code{margin-top:22px;flex:1;background:var(--yellow);border:8px solid var(--ink);box-shadow:14px 14px 0 var(--ink);display:flex;align-items:center;justify-content:center;font-size:330px;letter-spacing:.06em;line-height:1}
-.t-lobbyrow{flex:1;display:flex;justify-content:space-between;align-items:flex-end;padding-top:24px}.t-lobbyrow .t-crew{justify-content:start}.t-lobbyrow .t-guy{animation:t-pop .4s ease-out}
+.t-lobbyrow{flex:1;display:flex;justify-content:space-between;align-items:flex-end;padding-top:24px}.t-lobbyrow .t-crew{justify-content:start}.t-lobbyrow .t-guy{animation:t-pop .45s ease-out both}
 .t-teams{display:grid;grid-template-columns:1fr 1fr;grid-column-gap:48px;margin-top:38px;height:390px;flex:none}.t-teams.one{grid-template-columns:1fr}
 .t-team{border:8px solid var(--ink);box-shadow:12px 12px 0 var(--ink);padding:18px 30px 20px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}.t-team.r,.t-losers.r{background:var(--red);color:#fff}.t-team.y,.t-losers.y{background:var(--yellow)}.t-team.paper{background:var(--paper);justify-content:center}
 .t-teamhead{display:flex;justify-content:space-between;align-items:center;font-size:58px;line-height:1}.t-teamhead b{font-weight:400;font-size:100px;line-height:.95}
 .t-turnbox{display:flex;align-items:center}.t-who{flex:1;padding-left:44px;min-width:0}.t-giver{line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .t-chip{display:inline-block;font-size:46px;border:5px solid var(--ink);padding:6px 22px;margin-top:12px}.t-chip.y{background:var(--yellow)}.t-chip.r{background:var(--red);color:#fff}.t-chip.ink{background:var(--ink);color:var(--paper)}
 .t-stats{font:700 30px/1.2 var(--body);text-transform:none;color:var(--mute);margin-top:16px}
-.t-clock{font-size:430px;line-height:.9;min-width:470px;text-align:right}.t-clock.hot{color:var(--red);animation:t-beat 1s infinite}.t-clock.dim{color:var(--mute)}@keyframes t-beat{30%{transform:scale(1.05)}}
+.t-clock{font-size:430px;line-height:.9;min-width:470px;text-align:right}.t-clock.hot{color:var(--red)}.t-clock.dim{color:var(--mute)}
 .t-split{display:flex;align-items:center;justify-content:space-between}.t-lock{text-align:center;padding-left:40px}.t-big{font-size:210px;line-height:1}.t-lock .t-btn{margin-top:10px}
 .t-sumhead{display:flex;align-items:center}.t-sumhead>div{flex:1;padding:0 34px}
 .t-got{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:12px 30px;margin-top:22px;font:700 29px/1.25 var(--body);text-transform:none}.t-got span{border-bottom:4px dotted var(--ink);padding-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -321,10 +323,30 @@ select{width:100%;font:inherit;font-weight:700;padding:12px;border:3px solid var
 .t-tag{background:var(--ink);color:var(--yellow);font-size:52px;padding:12px 32px;transform:rotate(-2deg)}
 .t-shout{font-size:250px;line-height:1.05;color:#fff;text-align:center;-webkit-text-stroke:18px var(--ink);paint-order:stroke fill;text-shadow:12px 12px 0 var(--ink)}
 .t-rule{font:700 48px/1.25 var(--body);text-transform:none;background:var(--paper);border:6px solid var(--ink);box-shadow:9px 9px 0 var(--ink);padding:16px 36px;max-width:1500px}.t-count{font-size:170px;line-height:1;color:var(--yellow);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill}
-.t-winners{flex:1;display:flex;align-items:center;justify-content:center}.t-winners .t-guy{animation:t-pop .5s ease-out}.t-winners .t-name{font-size:40px!important}
+.t-winners{flex:1;display:flex;align-items:center;justify-content:center}.t-winners .t-guy{animation:t-pop .45s ease-out both}.t-winners .t-name{font-size:40px!important}
 .t-winrow{display:flex;justify-content:space-between;align-items:flex-end}.t-score{font-size:130px;line-height:1;color:#fff;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}
 .t-losers{display:flex;align-items:center;border:6px solid var(--ink);box-shadow:9px 9px 0 var(--ink);padding:14px 28px;font-size:42px}.t-losers .t-crew{margin-left:26px}.t-losers .t-name{font-size:18px!important;margin-top:4px;padding:0 6px}
 .t-recap{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;grid-column-gap:44px}.t-recap .t-main{display:flex;flex-direction:column;padding:34px 44px}.t-recap .nudge{font:500 28px/1.4 var(--body);text-transform:none;padding:20px 26px;border-width:5px;margin-bottom:26px}
 .t-list{flex:1;margin:18px 0;font:500 32px/1.25 var(--body);text-transform:none}.t-list>div{display:flex;justify-content:space-between;align-items:center;border-bottom:4px dotted var(--ink);padding:11px 0}.t-list b{display:flex;align-items:center;margin-left:24px;text-align:right}.t-list b .avatar{margin-right:10px}
 .t-modal{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(18,18,18,.7);display:flex;align-items:center;justify-content:center;font-family:var(--body);text-transform:none;line-height:1.4}.t-modalbox{zoom:1.5;width:760px;max-height:680px;overflow-y:auto;padding:4px 10px 10px 4px}.t-modalbox>.primary{position:sticky;bottom:0;margin-top:14px;width:100%;z-index:6}
-@media (prefers-reduced-motion:reduce){.t-stage *{animation:none!important}}
+/* motion */
+.t-body,.t-sway{display:inline-block;line-height:0;transform-origin:50% 100%}
+.t-sway{transform:rotate(var(--tilt,0deg));animation:t-sway 4.2s ease-in-out infinite}@keyframes t-sway{0%,100%{transform:rotate(calc(var(--tilt) - 2.5deg))}50%{transform:rotate(calc(var(--tilt) + 2.5deg))}}
+.hop-a{animation:t-hop-a .5s ease-out}.hop-b{animation:t-hop-b .5s ease-out}
+@keyframes t-hop-a{0%{transform:scale(1.1,.86)}40%{transform:translateY(-46px) scale(.95,1.06)}80%{transform:scale(1.08,.92)}}@keyframes t-hop-b{0%{transform:scale(1.1,.86)}40%{transform:translateY(-46px) scale(.95,1.06)}80%{transform:scale(1.08,.92)}}
+.t-pts{display:inline-block}.bump-a{animation:t-bump-a .35s ease-out}.bump-b{animation:t-bump-b .35s ease-out}@keyframes t-bump-a{35%{transform:scale(1.45) rotate(-5deg)}}@keyframes t-bump-b{35%{transform:scale(1.45) rotate(-5deg)}}
+.nerves .t-body{animation:t-nerves .16s linear infinite}@keyframes t-nerves{0%,100%{transform:translateX(-4px) rotate(-1.5deg)}50%{transform:translateX(4px) rotate(1.5deg)}}
+.t-face{animation:t-slide .32s ease-out both}.t-who{animation:t-slide .32s .06s ease-out both}@keyframes t-slide{from{transform:translateX(-260px);opacity:0}70%{transform:translateX(14px)}}
+.t-face.shake{animation:t-flinch .4s ease-out}@keyframes t-flinch{15%{transform:translateX(-34px) scale(.86,1.08)}40%{transform:translateX(24px)}65%{transform:translateX(-12px)}}
+.t-shout{animation:t-slam .34s ease-out both}@keyframes t-slam{from{transform:scale(2.5);opacity:0}70%{transform:scale(.94);opacity:1}}
+.t-center .t-tag{animation:t-tag .25s .2s ease-out both}@keyframes t-tag{from{transform:translateY(-80px) rotate(-2deg);opacity:0}}
+.t-center .t-rule{animation:t-rise .25s .24s ease-out both}.t-recap .t-main{animation:t-rise .3s ease-out both}.t-recap .t-main+.t-main{animation-delay:.08s}.t-got span{animation:t-rise .18s ease-out both}@keyframes t-rise{from{transform:translateY(50px);opacity:0}}
+.t-winners .t-body{animation:t-party .75s ease-in-out infinite}@keyframes t-party{0%,100%{transform:scale(1.06,.93)}45%{transform:translateY(-44px) scale(.96,1.05)}}
+.t-winrow{animation:t-rise .3s .3s ease-out both}.t-losers .t-sway{animation:none;transform:rotate(14deg) translateY(5px) scale(1,.88)}
+.t-confetti{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none}.t-confetti i{position:absolute;top:-40px;animation:t-fall linear infinite}@keyframes t-fall{from{transform:translateY(0) rotate(0)}to{transform:translateY(1180px) rotate(760deg)}}
+.t-top,.t-winners,.t-winrow{position:relative}
+/* a device that can't keep up keeps the reactions and drops the constant motion */
+.calm .t-rays,.calm .t-sway,.calm .t-winners .t-body{animation:none}.calm .t-confetti{display:none}
+/* phones: a quick entrance, nothing that waits */
+.alert>.avatar{animation:p-pop .3s ease-out both;--lean:-4deg;transform:rotate(-4deg)}.winners .avatar{animation:p-pop .35s ease-out both;--lean:4deg;transform:rotate(4deg)}.winners>span:nth-child(2n) .avatar{--lean:-5deg;transform:rotate(-5deg)}@keyframes p-pop{from{transform:scale(.3) rotate(0)}65%{transform:scale(1.12) rotate(var(--lean))}}
+@media (prefers-reduced-motion:reduce){.t-back *,.alert>.avatar,.winners .avatar{animation:none!important}.t-confetti{display:none}}
