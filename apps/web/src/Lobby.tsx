@@ -2,7 +2,7 @@ import type { PlayerView, Settings } from "../../server/src/protocol";
 import type { Connection } from "./net";
 import { Avatar, Seg, Panel, DeckTile, Gate18 } from "./ui";
 import { DECK_SUMMARIES } from "@vulgar-acts/decks";
-import { shown } from "./native";
+import { shown, canAirPlay, isNative } from "./native";
 import { useEffect, useState } from "preact/hooks";
 import { me as whoAmI } from "./net";
 import { MyHouseDecks } from "./House";
@@ -85,7 +85,7 @@ function SignInHint({ code }: { code: string }) {
   return <p class="small">Own any decks? <a href="#account" onClick={() => sessionStorage.setItem("va_after_signin", code)}>Sign in to bring them</a>. You'll come straight back here.</p>;
 }
 
-export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
+export function Lobby({ view, conn, tv = false }: { view: PlayerView; conn: Connection; tv?: boolean }) {
   const me = view.players.find((p) => p.id === view.me);
   const min = minFor(view.settings.mode);
   const enough = view.players.length >= min;
@@ -97,12 +97,15 @@ export function Lobby({ view, conn }: { view: PlayerView; conn: Connection }) {
         <h1>{view.isHost ? "You're the host" : "Waiting for the host"}</h1>
         <p class="sub">{view.players.length} in the room{!view.isHost && view.hostName ? ` · ${view.hostName} is hosting` : ""}</p>
       </div>
+      {canAirPlay() && view.isHost && (tv
+        ? <Panel title="You're on the TV"><p class="sub">Everyone sees the game up there. Your cards stay on this phone.</p></Panel>
+        : <Panel title="Play it on your TV"><p class="sub">Swipe down from the top right corner of this phone, tap <b>Screen Mirroring</b> and pick your TV. It shows the game, not your cards.</p></Panel>)}
       <Panel title="Who's here"><PlayerChips view={view} conn={conn} /></Panel>
       <MyHouseDecks view={view} conn={conn} />
       <SignInHint code={view.code} />
       {view.isHost && (
         <>
-          <Panel title="Share the code"><div class="code">{view.code}</div><p class="sub">Friends open this same address and type the code.</p></Panel>
+          <Panel title="Share the code"><div class="code">{view.code}</div><p class="sub">{isNative() ? "Friends go to vulgaracts.com and type the code. They don't need the app." : "Friends open this same address and type the code."}</p></Panel>
           <SettingsPanel view={view} conn={conn} />
           <button class="primary" disabled={!enough} onClick={() => conn.action("deal")}>Deal the cards</button>
           <p class="small">{enough ? `Bowl will hold ${view.players.length * view.settings.cardsPerPlayer} cards.` : `Need ${min}+ players (${view.players.length} so far).`}</p>

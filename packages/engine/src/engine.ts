@@ -260,6 +260,16 @@ function tvHost(next: GameState, pid: string): void {
   else if (next.phase === "lobby" && !next.hostSet && !now.acct && next.players[pid].acct) next.host = pid;
 }
 
+/** The host's app has put the game on a TV over AirPlay. That screen may move things along, like one opened at /tv; the host stays the host. */
+export function useTv(s: GameState, tv: string): GameState {
+  if (!/^tv[a-z0-9]{6,20}$/.test(tv) || s.players[tv]) throw new RuleError("bad_tv");
+  if (s.screen === tv) return s;
+  const next = clone(s);
+  if (next.players[next.host]) next.hostSet = true;
+  next.screen = tv;
+  return next;
+}
+
 /** Hand hosting to someone else in the room. */
 export function makeHost(s: GameState, pid: string): GameState {
   if (!s.players[pid]) throw new RuleError("no_such_player");

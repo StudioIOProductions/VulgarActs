@@ -1,5 +1,5 @@
 /** Native-shell glue. Every call is a no-op in a plain browser, so the web build never pays for it. */
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export const isNative = () => Capacitor.isNativePlatform();
 export const platform = () => Capacitor.getPlatform() as "web" | "ios" | "android";
@@ -72,3 +72,30 @@ export async function openExternal(url: string): Promise<void> {
   const { Browser } = await import("@capacitor/browser");
   await Browser.open({ url, presentationStyle: "popover" });
 }
+
+/* ---------- the TV, over AirPlay (iPhone app only; TvScreen.swift) ---------- */
+
+interface TvPlugin {
+  show(o: { code: string; pid: string }): Promise<{ on: boolean }>;
+  hide(): Promise<void>;
+  addListener(e: "change", f: (x: { on: boolean }) => void): Promise<PluginListenerHandle>;
+}
+const Tv = registerPlugin<TvPlugin>("TvScreen");
+export const canAirPlay = () => platform() === "ios" && Capacitor.isPluginAvailable("TvScreen");
+/** A phone, not an iPad: too small to be the TV itself, and its app only stands upright. */
+export const isIPhoneApp = () => platform() === "ios" && Math.min(screen.width, screen.height) < 700;
+
+let tvRoom = "", tvPid = "", tvOn = false;
+const tvWatchers = new Set<(on: boolean) => void>();
+/** While in a room, any TV this phone is mirrored to shows the game instead of this phone. Returns the TV's id. */
+export function tvForRoom(code: string, onChange: (on: boolean) => void): { pid: string; stop: () => void } {
+  if (!canAirPlay()) return { pid: "", stop: () => {} };
+  if (!tvPid) Tv.addListener("change", (x) => { tvOn = x.on; tvWatchers.forEach((f) => f(tvOn)); });
+  if (tvRoom !== code) { tvRoom = code; tvPid = "tv" + Math.random().toString(36).slice(2, 10).padEnd(8, "0"); }
+  tvWatchers.add(onChange);
+  Tv.show({ code, pid: tvPid }).then((r) => { tvOn = r.on; onChange(tvOn); }).catch(() => {});
+  // Kept up when this page changes (say, to sign in), so the TV never flashes the phone's screen mid-party.
+  return { pid: tvPid, stop: () => { tvWatchers.delete(onChange); } };
+}
+/** Left the room: the TV goes back to mirroring the phone. */
+export function tvDone() { if (tvRoom) { tvRoom = ""; Tv.hide().catch(() => {}); } }

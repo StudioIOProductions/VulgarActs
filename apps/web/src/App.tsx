@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Connection, createRoom, roomExists, roomInfo, myPid, savedName, saveName, savedAvatar, saveAvatar, seatIn, rememberRoom, forgetRoom, roomToReturnTo } from "./net";
-import { keepScreenOn } from "./native";
+import { keepScreenOn, tvForRoom, tvDone, canAirPlay, isIPhoneApp } from "./native";
 import { HOST_AWAY_MS, blockedText, BLOCKED_MESSAGE } from "@vulgar-acts/engine";
 import type { PlayerView } from "../../server/src/protocol";
 import { Wordmark, Avatar, Panel, AVATAR_COUNT } from "./ui";
@@ -93,10 +93,14 @@ function Home() {
         <button class="primary" onClick={go} disabled={busy}>Join</button>
       </Panel>
       <Panel title="Host a room">
-        <p class="sub">Got a TV? Open <b>vulgaracts.com/tv</b> in its web browser. It shows the code, the clock and the scores, and you run the game from your phone. Sign in first so it knows you're the host.</p>
-        <button class="yellow" onClick={() => host(true)} disabled={busy}>Use this screen as the TV</button>
-        <p class="sub">No big screen? Host from your phone. You play too.</p>
-        <button onClick={() => host(false)} disabled={busy}>Host from this phone</button>
+        {canAirPlay() && <p class="sub">Host from here and you play too. Got a TV with AirPlay? Start the room, then turn on Screen Mirroring: the TV shows the game and your cards stay on this phone.</p>}
+        {isIPhoneApp() ? <button class="yellow" onClick={() => host(false)} disabled={busy}>Host from this phone</button> : <>
+          <p class="sub">Got a TV? Open <b>vulgaracts.com/tv</b> in its web browser. It shows the code, the clock and the scores, and you run the game from your phone. Sign in first so it knows you're the host.</p>
+          <button class="yellow" onClick={() => host(true)} disabled={busy}>Use this screen as the TV</button>
+          <p class="sub">No big screen? Host from your phone. You play too.</p>
+          <button onClick={() => host(false)} disabled={busy}>Host from this phone</button>
+        </>}
+        {isIPhoneApp() && <p class="small ink">No AirPlay? Open <b>vulgaracts.com/tv</b> in the TV's web browser, then join its room from here.</p>}
       </Panel>
       {err && <div class="panel error">{err}</div>}
       <Panel title="Only two of you?">
@@ -174,10 +178,15 @@ function Live({ code, name, avatar }: { code: string; name: string; avatar: numb
   const [err, setErr] = useState("");
   const [out, setOut] = useState<"" | "removed" | "blocked">("");
   useEffect(() => { rememberRoom(code); return keepScreenOn(); }, [code]);
+  const [tv, setTv] = useState({ pid: "", on: false });
+  useEffect(() => { const t = tvForRoom(code, (on) => setTv({ pid: t.pid, on })); return t.stop; }, [code]);
+  // The host's TV may move the game along by itself, like one opened at vulgaracts.com/tv.
+  const runTv = tv.on && !!view?.isHost;
+  useEffect(() => { if (runTv) conn.action("useTv", { tv: tv.pid }); }, [runTv, tv.pid]);
   useEffect(() => {
     const off = conn.on((m) => {
       if (m.t === "view") { setView(m.view); setStatus("open"); setErr(""); }
-      if (m.t === "error") { if (m.code === "reconnecting") setStatus("reconnecting"); else if (m.code === "removed" || m.code === "blocked_from_room") { setOut(m.code === "removed" ? "removed" : "blocked"); forgetRoom(); conn.close(); } else setErr(friendly(m.code)); }
+      if (m.t === "error") { if (m.code === "reconnecting") setStatus("reconnecting"); else if (m.code === "removed" || m.code === "blocked_from_room") { setOut(m.code === "removed" ? "removed" : "blocked"); forgetRoom(); tvDone(); conn.close(); } else setErr(friendly(m.code)); }
     });
     return () => { off(); conn.close(); };
   }, [conn]);
@@ -192,7 +201,7 @@ function Live({ code, name, avatar }: { code: string; name: string; avatar: numb
   return (
     <>
       <div class="row between"><Wordmark small /><span class={"pill" + (status === "open" ? "" : " warn")}>{status === "open" ? `Room ${code}` : "Reconnecting…"}</span></div>
-      {view.phase === "lobby" && <Lobby view={view} conn={conn} />}
+      {view.phase === "lobby" && <Lobby view={view} conn={conn} tv={tv.on} />}
       {view.phase === "pick" && (view.myLocked ? <LockedScreen view={view} /> : <PickScreen view={view} conn={conn} />)}
       {view.phase === "pick" && view.isHost && <PickPhase view={view} conn={conn} />}
       {view.phase === "round" && <RoundIntroPhone view={view} conn={conn} />}
@@ -229,7 +238,7 @@ function LeaveLink({ conn }: { conn: Connection }) {
   return (
     <div class="panel">
       <p>Leave the room? Your cards stay in the bowl.</p>
-      <div class="row"><button class="primary" onClick={() => { conn.action("leave"); forgetRoom(); setTimeout(() => { location.hash = "play"; }, 150); }}>Leave</button><button onClick={() => setArm(false)}>Stay</button></div>
+      <div class="row"><button class="primary" onClick={() => { conn.action("leave"); forgetRoom(); tvDone(); setTimeout(() => { location.hash = "play"; }, 150); }}>Leave</button><button onClick={() => setArm(false)}>Stay</button></div>
     </div>
   );
 }

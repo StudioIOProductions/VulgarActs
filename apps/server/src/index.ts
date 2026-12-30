@@ -318,6 +318,7 @@ export class Room {
       case "playAgain": host(); return E.playAgain(g);
       case "remove": host(); return E.removePlayer(g, a.pid);
       case "makeHost": host(); return E.makeHost(g, a.pid);
+      case "useTv": host(); return E.useTv(g, String(a.tv ?? ""));
       case "block": host(); return E.blockPlayer(g, a.pid);
       case "report": return E.reportCard(g, pid, Number(a.index));
       case "renameTeam": host(); return E.renameTeam(g, a.team, a.name);

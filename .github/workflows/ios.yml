@@ -1,0 +1,23 @@
+# Checks that the iPhone app still builds. Doesn't sign or publish anything.
+name: iPhone app build
+on:
+  push:
+    branches: [main]
+    paths: ["apps/web/ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run cap:sync --workspace apps/web
+      - run: ls /Applications | grep -i xcode; xcodebuild -version
+      - name: Build
+        working-directory: apps/web/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: .*App/App/|TvScreen|BUILD|xcodebuild:" 

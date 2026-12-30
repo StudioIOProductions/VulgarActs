@@ -863,6 +863,15 @@ describe("what players may write", () => {
 });
 
 describe("reporting and blocking", () => {
+  it("lets the host's app put the room on a TV without the TV or a later sign-in taking over hosting", () => {
+    let s = E.join(E.createGame("KXRT", "p1"), "p1", "Becca", ctx());
+    s = E.useTv(s, "tvabc12345");
+    expect(E.runsGame(s, "tvabc12345")).toBe(true);
+    s = E.join(s, "p2", "Dev", ctx(), 1, undefined, "acct2");
+    expect(s.host).toBe("p1");
+    expect(Object.keys(s.players)).toEqual(["p1", "p2"]);
+    expect(() => E.useTv(s, "p2")).toThrow();
+  });
   it("lets anyone report a card a player wrote from the end screen, and nothing else", () => {
     let s = E.deal(lobby(4), CARDS, GROUPS, ctx());
     for (const p of E.playerList(s)) s = E.lockPicks(s, p.id, [{ custom: "card by " + p.name }, { hand: 0 }, { hand: 1 }]);
