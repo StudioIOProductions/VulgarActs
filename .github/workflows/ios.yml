@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +19,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run cap:sync --workspace apps/web
-      - run: ls /Applications | grep -i xcode; xcodebuild -version
+      - name: Use the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version; swift --version
       - name: Build
         working-directory: apps/web/ios/App
         run: |
