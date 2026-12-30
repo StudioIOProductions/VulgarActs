@@ -1,10 +1,6 @@
 # Checks that the iPhone app still builds. Doesn't sign or publish anything.
 name: iPhone app build
-on:
-  push:
-    branches: [main]
-    paths: ["apps/web/ios/**", ".github/workflows/ios.yml"]
-  workflow_dispatch:
+on: workflow_dispatch # Mac time is limited, so only when asked: Actions tab > iPhone app build > Run workflow
 jobs:
   build:
     strategy:

@@ -95,7 +95,7 @@ Prices live in `apps/server/src/store.ts` (`CATALOG`). The founders deal (free A
 The iOS and Android apps are the web build inside a native shell (`apps/web/ios`, `apps/web/android`). The app files ship in the binary; all game traffic still goes to vulgaracts.com.
 
 **One-time setup on the Mac**
-- iOS: install Xcode from the App Store, then `sudo gem install cocoapods` (or `brew install cocoapods`).
+- iOS: install Xcode from the App Store and open it once.
 - Android: install Android Studio; let it install the SDK it asks for.
 
 **Open the projects** (builds the web app for native and syncs it in):
@@ -106,6 +106,8 @@ npm run android    # opens Android Studio
 In Xcode: pick your team under Signing & Capabilities, choose a simulator or your plugged-in iPhone, press Run. In Android Studio: wait for Gradle to finish, pick a device, press Run.
 
 **Every time the web app changes**, run `npm run ios` / `npm run android` again (or `npm run cap:sync --workspace apps/web`) before building; the shell doesn't update itself.
+
+**The TV over AirPlay** (iPhone app): while the phone is in a room and Screen Mirroring is on, the TV shows `vulgaracts.com/#CODE/screen` and the phone keeps its own cards (`ios/App/App/TvScreen.swift`, `native.ts`). The TV loads the live site, so deploy first. iOS 27 needs the scene accessory registered in that file.
 
 **Icons and splash** come from `apps/web/assets/` via `npx @capacitor/assets generate`; replace `icon-only.png` (1024×1024) to change the app icon.
 
