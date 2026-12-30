@@ -36,6 +36,15 @@ jobs:
           xcrun simctl launch "$ID" la.studioio.vulgaracts; sleep 25
           xcrun simctl io "$ID" screenshot /tmp/app.png
           xcrun simctl spawn "$ID" launchctl list | grep vulgaracts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "screen-${{ matrix.os }}", path: /tmp/app.png, retention-days: 7 }
+      - name: Read the screen
+        run: |
+          cat > /tmp/read.swift <<'EOF'
+          import Vision
+          import AppKit
+          let img = NSImage(contentsOfFile: "/tmp/app.png")!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+          let r = VNRecognizeTextRequest()
+          try! VNImageRequestHandler(cgImage: img).perform([r])
+          for o in r.results ?? [] { print("SCREEN:", o.topCandidates(1).first?.string ?? "") }
+          EOF
+          swift /tmp/read.swift | tee /tmp/read.txt
+          grep -qiE "friends|charades|host|play" /tmp/read.txt
